@@ -236,10 +236,11 @@ proc tryListen(port: uint16; sockType: cint; backlog: int; bindAddr: string;
       result.code = resolverFailure(err)
       result.msg = fromCString(gai_strerror(err))
       return
-    if res == nil:
+    let found = res
+    if found == nil:
       result.msg = "no bind addresses"
       return
-    var next: AddrInfoList = res
+    var next: AddrInfoList = found
     while true:
       let ai = next
       if ai == nil: break
@@ -256,7 +257,7 @@ proc tryListen(port: uint16; sockType: cint; backlog: int; bindAddr: string;
         fd = -1
       else:
         result.code = -int(osLastError())
-    freeaddrinfo(res)
+    freeaddrinfo(found)
   else:
     fd = socket(AF_INET6, sockType, 0)
     let v6 = fd >= 0

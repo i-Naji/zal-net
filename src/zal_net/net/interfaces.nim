@@ -177,8 +177,10 @@ else:
   proc interfaces*(): seq[NetworkInterface] =
     ## Every interface, with its IPv4 and IPv6 addresses.
     result = @[]
-    var head: IfAddrsList = nil
-    if getifaddrs(addr head) != 0 or head == nil: return
+    var list: IfAddrsList = nil
+    if getifaddrs(addr list) != 0: return
+    let head = list
+    if head == nil: return
     var next: IfAddrsList = head
     while true:
       let p = next

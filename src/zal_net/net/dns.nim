@@ -50,8 +50,9 @@ proc resolveC(host: cstring; port: uint16; sockType, family: cint;
   var res: AddrInfoList = nil
   let code = getaddrinfo(host, nil, addr hints, addr res)
   if code != 0: return resolverFailure(code)
-  if res == nil: return DnsNoAddresses
-  var next: AddrInfoList = res
+  let found = res
+  if found == nil: return DnsNoAddresses
+  var next: AddrInfoList = found
   while result < MaxAddrs:
     let ai = next
     if ai == nil: break
@@ -64,7 +65,7 @@ proc resolveC(host: cstring; port: uint16; sockType, family: cint;
       outp[result].len = cuint(n)
       setPort(outp[result], port)
       result = result + 1
-  freeaddrinfo(res)
+  freeaddrinfo(found)
   if result == 0: result = DnsNoAddresses
 
 proc resolve*(host: string; port: uint16; sockType, family: cint;
