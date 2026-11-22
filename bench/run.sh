@@ -11,7 +11,7 @@ for name in loopback bulk connections; do
   source=$name
   set -- --ff --mm:atomicArc -d:useMimalloc -d:release --path:src ${NIMFLAGS:-}
   if [ "$name" = bulk ]; then source=loopback; set -- "$@" -d:bulk; fi
-  XDG_CACHE_HOME="$BUILD_DIR/c-cache-$name" "$NIMONY" c "$@" \
+  XDG_CACHE_HOME="$BUILD_DIR/c-cache" "$NIMONY" c "$@" \
     --nimcache:"$BUILD_DIR/cache-$name" -o:"$BUILD_DIR/$name" "bench/$source.nim" \
     >"$BUILD_DIR/$name-build.log" 2>&1 || {
       cat "$BUILD_DIR/$name-build.log" >&2

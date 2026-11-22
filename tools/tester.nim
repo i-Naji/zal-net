@@ -150,8 +150,7 @@ proc compile(o: Options; test, exe, cache: string; common: seq[string]): (string
   args.add "--nimcache:" & cache
   args.add "-o:" & exe
   args.add test
-  # One C object cache for the run. The standard library's own cache lives
-  # in the toolchain and is shared anyway.
+  # One compiler cache for the run: the standard library and the C objects.
   result = ("", 1)
   try:
     putEnv(when defined(windows): "LOCALAPPDATA" else: "XDG_CACHE_HOME", o.buildDir / "c-cache")
