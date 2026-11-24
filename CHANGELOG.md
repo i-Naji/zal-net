@@ -48,3 +48,4 @@
 - Use Nimony `1e3c6de0`: a list filled in through its address is checked for nil in a `let` of its own.
 - Use Nimony `1c371e20`.
 - Use Nimony `95afaa04`: the standard library cache moved to the user cache directory, so a test or bench build directory holds its own.
+- Use Nimony `5ed7415d`: `Channel.recv`, `Promise.wait`, `Slot.wait`, `newShared` and `offload` ask for a value type with a default (`T: HasDefault`).

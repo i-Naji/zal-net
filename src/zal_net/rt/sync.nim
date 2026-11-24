@@ -339,7 +339,7 @@ proc send*[T](c: Channel[T]; v: T; d: Deadline; tok: nil CancelToken = nil): Wai
   var x = v
   result = send(c.raw, addr x, d, tok)
 
-proc recv*[T](c: Channel[T]; d: Deadline; tok: nil CancelToken = nil): Received[T] {.passive.} =
+proc recv*[T: HasDefault](c: Channel[T]; d: Deadline; tok: nil CancelToken = nil): Received[T] {.passive.} =
   ## The next value, parking while the channel is empty; wrClosed once it is
   ## closed and drained.
   requirePlainData(T)
@@ -360,7 +360,7 @@ proc fulfil*[T](p: Promise[T]; v: T): bool =
 proc abandon*[T](p: Promise[T]) = abandon(p.raw)
 proc release*[T](p: Promise[T]) = release(p.raw)
 
-proc wait*[T](p: Promise[T]; d: Deadline; tok: nil CancelToken = nil): Received[T] {.passive.} =
+proc wait*[T: HasDefault](p: Promise[T]; d: Deadline; tok: nil CancelToken = nil): Received[T] {.passive.} =
   requirePlainData(T)
   result = default(Received[T])
   result.res = wait(p.raw, d, tok)

@@ -30,7 +30,7 @@ proc newWork[A, R](fn: OffloadFn[A, R]; argument: A): ptr Work[A, R] =
 proc rawJob[A, R](work: ptr Work[A, R]): JobPtr {.inline.} = addr work.job
 proc value[A, R](work: ptr Work[A, R]): R {.inline.} = work.value
 
-template offload*[A, R](fn: OffloadFn[A, R]; argument: A; deadline: Deadline = never;
+template offload*[A; R: HasDefault](fn: OffloadFn[A, R]; argument: A; deadline: Deadline = never;
                        tok: nil CancelToken = nil): OffloadResult[R] =
   block:
     requirePlainData(A)

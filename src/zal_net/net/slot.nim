@@ -60,7 +60,7 @@ proc initialized[T](slot: Slot[T]): bool = slot.initialized
 
 proc rawPromise[T](slot: Slot[T]): Promise[T] {.inline.} = slot.result
 
-template wait*[T](slot: Slot[T]; deadline: Deadline = never;
+template wait*[T: HasDefault](slot: Slot[T]; deadline: Deadline = never;
                   tok: nil CancelToken = nil): Received[T] =
   block:
     requirePlainData(T)

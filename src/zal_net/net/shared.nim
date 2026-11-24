@@ -8,7 +8,7 @@ type
     value: T
   Shared*[T] = ref SharedObj[T]
 
-proc newShared*[T](value: T): Shared[T] =
+proc newShared*[T: HasDefault](value: T): Shared[T] =
   requirePlainData(T)
   result = Shared[T]()
   result.value = value
