@@ -70,10 +70,10 @@ const
   EAcces = 13
   EPerm = 1
 
-proc fd(t: TunDevice): cint {.inline.} = handle(t.socket)
+func fd(t: TunDevice): cint {.inline.} = handle(t.socket)
 
-proc isOpen*(t: TunDevice): bool {.inline.} = t.fd >= 0
-proc nativeHandle*(t: TunDevice): cint {.inline.} = t.fd
+func isOpen*(t: TunDevice): bool {.inline.} = t.fd >= 0
+func nativeHandle*(t: TunDevice): cint {.inline.} = t.fd
 
 proc fail(t: var TunDevice; what: string) =
   let err = int(osLastError())

@@ -69,9 +69,9 @@ type
     ## the stream when it returns (unless the handler did).
 
 
-proc fd(s: TcpStream): cint {.inline.} = handle(s.socket)
-proc fd(s: TcpStreamPtr): cint {.inline.} = handle(s.socket)
-proc fd(l: TcpListener): cint {.inline.} = handle(l.socket)
+func fd(s: TcpStream): cint {.inline.} = handle(s.socket)
+func fd(s: TcpStreamPtr): cint {.inline.} = handle(s.socket)
+func fd(l: TcpListener): cint {.inline.} = handle(l.socket)
 
 proc takeTcp*(s: TcpStreamPtr): TcpStream =
   ## Transfer a quiescent stream. No operation may still borrow its old owner.
@@ -91,11 +91,11 @@ proc takeNativeHandle*(s: TcpStreamPtr): cint =
   ## Detach a quiescent socket without closing it. Caller assumes ownership.
   takeHandle(s.socket)
 
-proc isOpen*(s: TcpStream): bool {.inline.} = s.fd >= 0
-proc nativeHandle*(s: TcpStream): cint {.inline.} = s.fd
-proc nativeHandle*(s: TcpStreamPtr): cint {.inline.} = s.fd
-proc isOpen*(l: TcpListener): bool {.inline.} = l.fd >= 0
-proc nativeHandle*(l: TcpListener): cint {.inline.} = l.fd
+func isOpen*(s: TcpStream): bool {.inline.} = s.fd >= 0
+func nativeHandle*(s: TcpStream): cint {.inline.} = s.fd
+func nativeHandle*(s: TcpStreamPtr): cint {.inline.} = s.fd
+func isOpen*(l: TcpListener): bool {.inline.} = l.fd >= 0
+func nativeHandle*(l: TcpListener): cint {.inline.} = l.fd
 proc port*(l: TcpListener): uint16 {.inline.} = port(l.local)
 
 # -------------------------------------------------------------- primitives

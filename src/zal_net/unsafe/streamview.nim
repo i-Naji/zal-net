@@ -26,7 +26,7 @@ type
 proc unsafeBorrowStream*(context: pointer; ops: StreamOpsPtr): StreamView =
   StreamView(context: context, ops: ops)
 
-proc isOpen*(s: StreamView): bool {.inline.} = s.ops != nil and s.context != nil
+func isOpen*(s: StreamView): bool {.inline.} = s.ops != nil and s.context != nil
 
 proc recvInto*(s: StreamView; buf: var openArray[byte]; deadline = never;
                tok: nil CancelToken = nil): int {.passive.} =

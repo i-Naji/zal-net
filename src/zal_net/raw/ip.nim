@@ -55,10 +55,10 @@ const
   EAcces = 13
   EPerm = 1
 
-proc fd(s: IpSocket): cint {.inline.} = handle(s.socket)
+func fd(s: IpSocket): cint {.inline.} = handle(s.socket)
 
-proc isOpen*(s: IpSocket): bool {.inline.} = s.fd >= 0
-proc nativeHandle*(s: IpSocket): cint {.inline.} = s.fd
+func isOpen*(s: IpSocket): bool {.inline.} = s.fd >= 0
+func nativeHandle*(s: IpSocket): cint {.inline.} = s.fd
 
 proc openIp*(proto: IpProtocol; v6 = false; datagram = false; timeoutMs = 60_000): IpSocket =
   ## A raw socket for protocol `proto` (IPv4, or IPv6 with `v6`). With

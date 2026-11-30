@@ -94,7 +94,7 @@ type
     drain: nil CancelToken   ## parent of every accepted connection's token
     noDelay: bool
 
-proc fd(c: Conn): cint {.inline.} = c.slot - 1
+func fd(c: Conn): cint {.inline.} = c.slot - 1
 
 proc `=destroy`*(c: var Conn) =
   ## The descriptor goes when the value does, so the error path that nobody
@@ -146,13 +146,13 @@ proc initConn*(fd: cint; deadline: Deadline; stop: nil CancelToken = nil): Conn 
                 release: noRelease)
   adoptFd(result.stop, fd)
 
-proc isOpen*(c: Conn): bool {.inline.} = c.fd >= 0
+func isOpen*(c: Conn): bool {.inline.} = c.fd >= 0
 
-proc nativeHandle*(c: Conn): cint {.inline.} = c.fd
+func nativeHandle*(c: Conn): cint {.inline.} = c.fd
   ## The descriptor, for socket options and for `zal_net/engine`. The `Conn`
   ## still owns it.
 
-proc cancelToken*(c: Conn): nil CancelToken {.inline.} = c.stop
+func cancelToken*(c: Conn): nil CancelToken {.inline.} = c.stop
   ## Cancel it from any task to end this connection's waits; the socket is
   ## shut down, so the peer sees the end too.
 

@@ -65,7 +65,7 @@ proc cgroupPath(): string =
     var line = ""
     while readLine(f, line):
       if line.len >= 3 and line[0] == '0' and line[1] == ':' and line[2] == ':':
-        for i in 3 ..< line.len: result.add line[i]
+        result.add line.toOpenArray(3, line.len - 1)
         break
     close(f)
 

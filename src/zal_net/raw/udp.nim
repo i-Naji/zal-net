@@ -45,10 +45,10 @@ type
   UdpSocketPtr* = ptr UdpSocket
 
 
-proc fd(u: UdpSocket): cint {.inline.} = handle(u.socket)
+func fd(u: UdpSocket): cint {.inline.} = handle(u.socket)
 
-proc isOpen*(u: UdpSocket): bool {.inline.} = u.fd >= 0
-proc nativeHandle*(u: UdpSocket): cint {.inline.} = u.fd
+func isOpen*(u: UdpSocket): bool {.inline.} = u.fd >= 0
+func nativeHandle*(u: UdpSocket): cint {.inline.} = u.fd
 proc localAddress*(u: UdpSocket): SocketAddress = fdLocal(u.fd)
 proc remoteAddress*(u: UdpSocket): SocketAddress = fdRemote(u.fd)
 

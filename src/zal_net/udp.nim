@@ -68,7 +68,7 @@ type
     deadline: Deadline   ## the standing budget; an operation can only tighten it
     stop: nil CancelToken
 
-proc fd(u: UdpSocket): cint {.inline.} = u.slot - 1
+func fd(u: UdpSocket): cint {.inline.} = u.slot - 1
 
 proc `=destroy`*(u: var UdpSocket) =
   ## The descriptor goes when the value does, so the error path that nobody
@@ -95,14 +95,14 @@ proc initUdp(fd, family: cint; stop: nil CancelToken): UdpSocket =
   # to the descriptor with `adoptFd`: a UDP socket is never shut down.
   UdpSocket(slot: fd + 1, family: family, deadline: never, stop: newCancelToken(stop))
 
-proc isOpen*(u: UdpSocket): bool {.inline.} = u.fd >= 0
+func isOpen*(u: UdpSocket): bool {.inline.} = u.fd >= 0
   ## False after `close` and in a moved-from value.
 
-proc nativeHandle*(u: UdpSocket): cint {.inline.} = u.fd
+func nativeHandle*(u: UdpSocket): cint {.inline.} = u.fd
   ## The descriptor, for socket options and for the multicast, broadcast and
   ## batch calls of `zal_net/raw/udp`. The `UdpSocket` still owns it.
 
-proc cancelToken*(u: UdpSocket): nil CancelToken {.inline.} = u.stop
+func cancelToken*(u: UdpSocket): nil CancelToken {.inline.} = u.stop
   ## Cancel it from any task to end this socket's waits. It ends them for
   ## good: every later operation raises `AbortedOperation`. A parked wait
   ## notices at its next poll, at most 200 ms later, and the descriptor stays

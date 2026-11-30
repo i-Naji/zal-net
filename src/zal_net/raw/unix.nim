@@ -49,10 +49,10 @@ else:
 
 const AfUnix = 1.cint
 
-proc fd(s: UnixStream): cint {.inline.} = handle(s.socket)
-proc fd(s: UnixStreamPtr): cint {.inline.} = handle(s.socket)
-proc fd(l: UnixListener): cint {.inline.} = handle(l.socket)
-proc fd(u: UnixDatagram): cint {.inline.} = handle(u.socket)
+func fd(s: UnixStream): cint {.inline.} = handle(s.socket)
+func fd(s: UnixStreamPtr): cint {.inline.} = handle(s.socket)
+func fd(l: UnixListener): cint {.inline.} = handle(l.socket)
+func fd(u: UnixDatagram): cint {.inline.} = handle(u.socket)
 
 proc takeUnix*(s: UnixStreamPtr): UnixStream =
   ## Transfer only while no operation borrows this stream.
@@ -68,13 +68,13 @@ proc adoptUnix*(s: UnixStreamPtr; descriptor: var cint; timeoutMs = DefaultTimeo
 
 proc takeNativeHandle*(s: UnixStreamPtr): cint = takeHandle(s.socket)
 
-proc isOpen*(s: UnixStream): bool {.inline.} = s.fd >= 0
-proc nativeHandle*(s: UnixStream): cint {.inline.} = s.fd
-proc nativeHandle*(s: UnixStreamPtr): cint {.inline.} = s.fd
-proc isOpen*(l: UnixListener): bool {.inline.} = l.fd >= 0
-proc isOpen*(u: UnixDatagram): bool {.inline.} = u.fd >= 0
-proc nativeHandle*(l: UnixListener): cint {.inline.} = l.fd
-proc nativeHandle*(u: UnixDatagram): cint {.inline.} = u.fd
+func isOpen*(s: UnixStream): bool {.inline.} = s.fd >= 0
+func nativeHandle*(s: UnixStream): cint {.inline.} = s.fd
+func nativeHandle*(s: UnixStreamPtr): cint {.inline.} = s.fd
+func isOpen*(l: UnixListener): bool {.inline.} = l.fd >= 0
+func isOpen*(u: UnixDatagram): bool {.inline.} = u.fd >= 0
+func nativeHandle*(l: UnixListener): cint {.inline.} = l.fd
+func nativeHandle*(u: UnixDatagram): cint {.inline.} = u.fd
 
 proc unlinkPath(path: string) =
   if path.len > 0 and path[0] != '@':   # abstract names have no file
