@@ -27,8 +27,8 @@ proc echoStream(s: UnixStreamPtr): int {.passive.} =
 proc echoDgram(u: UnixDatagram) {.passive.} =
   var buf = default(array[256, byte])
   var src = default(SocketAddress)
-  let n = recvFrom(u, addr buf[0], buf.len, addr src)
-  if n >= 0: discard sendTo(u, addr buf[0], n, src)
+  let n = recvFrom(u, buf, src)
+  if n >= 0: discard sendTo(u, buf.toOpenArray(0, n - 1), src)
 
 proc leave(path: string): bool =
   result = true
@@ -62,11 +62,11 @@ proc main() {.passive.} =
     var b = bindUnixDatagram(pb)
     assert a.ok and b.ok
     spawnTask echoDgram(b)
-    var msg = "datagram"
-    assert sendTo(a, cast[pointer](msg.toCString), msg.len, unixAddress(pb)) == msg.len
+    let msg = [byte 100, 97, 116, 97, 103, 114, 97, 109]   # "datagram"
+    assert sendTo(a, msg, unixAddress(pb)) == msg.len
     var buf = default(array[64, byte])
     var src = default(SocketAddress)
-    assert recvFrom(a, addr buf[0], buf.len, addr src) == msg.len and path(src) == pb
+    assert recvFrom(a, buf, src) == msg.len and path(src) == pb
     close(a)
     close(b)
     echo "PASS Unix datagrams answered to the sender's path"

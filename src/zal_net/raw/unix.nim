@@ -309,11 +309,11 @@ proc bindUnixDatagram*(path: string; timeoutMs = DefaultTimeoutMs): UnixDatagram
   setNonblock(fd)
   result.socket = ownedSocket(fd)
 
-proc sendTo*(u: UnixDatagram; p: pointer; n: int; to: SocketAddress; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdSendTo(u.fd, AfUnix, u.timeoutMs, p, n, to, deadline, tok)
+proc sendTo*(u: UnixDatagram; data: openArray[byte]; to: SocketAddress; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+  result = fdSendTo(u.fd, AfUnix, u.timeoutMs, dataPtr(data), data.len, to, deadline, tok)
 
-proc recvFrom*(u: UnixDatagram; p: pointer; n: int; src: nil ptr SocketAddress = nil; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdRecvFrom(u.fd, u.timeoutMs, p, n, src, deadline, tok)
+proc recvFrom*(u: UnixDatagram; buf: var openArray[byte]; src: var SocketAddress; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+  result = fdRecvFrom(u.fd, u.timeoutMs, dataPtr(buf), buf.len, addr src, deadline, tok)
 
 proc close*(u: var UnixDatagram) =
   if u.fd >= 0:
@@ -321,10 +321,3 @@ proc close*(u: var UnixDatagram) =
   unlinkPath(u.path)
   u.path = ""
 
-template sendTo*(u: UnixDatagram; buf: openArray[byte]; to: SocketAddress;
-                 deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  sendTo(u, dataPtr(buf), buf.len, to, deadline, tok)
-
-template recvFrom*(u: UnixDatagram; buf: var openArray[byte]; src: var SocketAddress;
-                   deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  recvFrom(u, dataPtr(buf), buf.len, addr src, deadline, tok)
