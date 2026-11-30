@@ -1,6 +1,7 @@
 ## Readiness-only cancellation. The runtime cannot cancel another lane's
-## poll, so token-aware waits use bounded poll deadlines. Each poll completes before its frame/storage can be released.
-## No socket is shut down: cancelling one wait preserves the owner's usability.
+## poll, so token-aware waits use bounded poll deadlines. Each poll
+## completes before its frame/storage can be released. No socket is shut
+## down: cancelling one wait preserves the owner's usability.
 import zal_net/rt, zal_net/rt/cancel
 import zal_net/errors
 import zal_net/raw/io
@@ -103,6 +104,48 @@ template parkAcceptCancellable*(fd: cint; deadline: Deadline;
         slice = min(slice * 2, CancelPollMaxMs)
         continue
       break
+
+template acceptCancellable*(listenFd: cint; deadline: Deadline;
+                            tok: nil CancelToken; outcome: var int) =
+  ## The accept loop of the raw listeners, flat in the caller's frame:
+  ## `outcome` is an accepted non-blocking descriptor, or ECancelled,
+  ## ResourceClosed (listener closed, runtime stopping), IoTimedOut or the
+  ## wait's error. A failure that belongs to one connection (a client that
+  ## reset before the accept, ECONNABORTED; EPROTO; a network that went
+  ## down) leaves the listener usable and is retried, as accept(2) says:
+  ## returning it would end a server's accept loop.
+  block:
+    while true:
+      if cancelled(tok):
+        outcome = ECancelled
+        break
+      if stopping():
+        outcome = ResourceClosed
+        break
+      if expired(deadline):
+        outcome = IoTimedOut
+        break
+      let accepted = acceptNow(listenFd)
+      if accepted >= 0:
+        if cancelled(tok) or stopping():
+          closeFd(cint(accepted))
+          outcome = (if cancelled(tok): ECancelled else: ResourceClosed)
+        else:
+          outcome = accepted
+        break
+      if accepted == AcceptClosed:
+        outcome = ResourceClosed
+        break
+      if accepted == AcceptBusy:
+        parkUntil(earlier(deadline, afterMs(CancelPollMs)))
+      elif accepted == AcceptAgain:
+        var ready = 0
+        parkAcceptCancellable(listenFd, deadline, tok, ready)
+        if ready <= 0:
+          outcome = (if ready < 0: ready else: ResourceClosed)
+          break
+      else:
+        parkUntil(earlier(deadline, afterMs(1)))
 
 template parkConnectOutcome*(fd: cint; deadline: Deadline;
                              tok: nil CancelToken; outcome: var int) =

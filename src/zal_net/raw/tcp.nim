@@ -389,32 +389,13 @@ proc acceptInto*(stream: TcpStreamPtr; listener: TcpListenerPtr;
   if not listener[].ok: return ResourceClosed
   retain(tok)
   defer: release(tok)
-  while true:
-    if cancelled(tok): return ECancelled
-    if stopping(): return ResourceClosed
-    if expired(deadline): return IoTimedOut
-    let fd = acceptNow(listener[].fd)
-    if fd >= 0:
-      if cancelled(tok) or stopping():
-        closeFd(cint(fd))
-        return (if cancelled(tok): ECancelled else: ResourceClosed)
-      tuneAccepted(cint(fd), noDelay)
-      stream.socket = ownedSocket(cint(fd))
-      stream.timeoutMs = streamTimeoutMs
-      return 0
-    if fd == AcceptClosed: return ResourceClosed
-    if fd == AcceptBusy:
-      parkUntil(earlier(deadline, afterMs(CancelPollMs)))
-    elif fd == AcceptAgain:
-      var ready = 0
-      parkAcceptCancellable(listener[].fd, deadline, tok, ready)
-      if ready <= 0: return (if ready < 0: ready else: ResourceClosed)
-    else:
-      # A failure that belongs to one connection (a client that reset
-      # before the accept, ECONNABORTED; EPROTO; a network that went down)
-      # leaves the listener usable. Returning it would end a server's
-      # accept loop; accept(2) says to try again.
-      parkUntil(earlier(deadline, afterMs(1)))
+  var fd = 0
+  acceptCancellable(listener[].fd, deadline, tok, fd)
+  if fd < 0: return fd
+  tuneAccepted(cint(fd), noDelay)
+  stream.socket = ownedSocket(cint(fd))
+  stream.timeoutMs = streamTimeoutMs
+  result = 0
 
 template accept*(l: TcpListener; streamTimeoutMs = DefaultTimeoutMs; noDelay = true;
                   deadline: Deadline = never; tok: nil CancelToken = nil): TcpStream =

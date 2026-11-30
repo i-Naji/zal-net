@@ -190,29 +190,12 @@ proc acceptUnixInto*(stream: UnixStreamPtr; listener: UnixListenerPtr;
   if not listener[].ok: return ResourceClosed
   retain(tok)
   defer: release(tok)
-  while true:
-    if cancelled(tok): return ECancelled
-    if stopping(): return ResourceClosed
-    if expired(deadline): return IoTimedOut
-    let fd = acceptNow(listener[].fd)
-    if fd >= 0:
-      if cancelled(tok) or stopping():
-        closeFd(cint(fd))
-        return (if cancelled(tok): ECancelled else: ResourceClosed)
-      stream.socket = ownedSocket(cint(fd))
-      stream.timeoutMs = streamTimeoutMs
-      return 0
-    if fd == AcceptClosed: return ResourceClosed
-    if fd == AcceptBusy:
-      parkUntil(earlier(deadline, afterMs(CancelPollMs)))
-    elif fd == AcceptAgain:
-      var ready = 0
-      parkAcceptCancellable(listener[].fd, deadline, tok, ready)
-      if ready <= 0: return (if ready < 0: ready else: ResourceClosed)
-    else:
-      # One connection's failure; the listener is still usable (see
-      # `acceptInto` in raw/tcp).
-      parkUntil(earlier(deadline, afterMs(1)))
+  var fd = 0
+  acceptCancellable(listener[].fd, deadline, tok, fd)
+  if fd < 0: return fd
+  stream.socket = ownedSocket(cint(fd))
+  stream.timeoutMs = streamTimeoutMs
+  result = 0
 
 template accept*(l: UnixListener; streamTimeoutMs = DefaultTimeoutMs;
                  deadline: Deadline = never; tok: nil CancelToken = nil): UnixStream =
