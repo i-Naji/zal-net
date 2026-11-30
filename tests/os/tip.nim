@@ -28,11 +28,11 @@ proc echoRequest(buf: var array[64, byte]; id, sq: uint16) =
 proc roundTrip(s: IpSocket): bool {.passive.} =
   var req = default(array[64, byte])
   echoRequest(req, 0x4242, 7)
-  assert sendTo(s, addr req[0], 16, loopback4()) == 16
+  assert sendTo(s, req.toOpenArray(0, 15), loopback4()) == 16
   var buf = default(array[256, byte])
   var info = default(IpRecvInfo)
   while true:
-    let n = recvFrom(s, addr buf[0], buf.len, addr info, afterMs(2000))
+    let n = recvFrom(s, buf, addr info, afterMs(2000))
     if n <= 0: return false
     let off = info.headerLen
     if n - off >= 8 and buf[off] == 0 and buf[off + 7] == 7:   # echo reply, our sequence

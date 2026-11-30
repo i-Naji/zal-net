@@ -129,14 +129,14 @@ else:
       pkt[3] = byte(c and 0xff)
     let t0 = monoNow()
     let deadline = afterMs(timeoutMs)
-    if sendTo(s, addr pkt[0], size, ip(target), deadline) != size:
+    if sendTo(s, pkt.toOpenArray(0, size - 1), ip(target), deadline) != size:
       close(s)
       result.error = PingFailed
       return
     var buf = default(array[1600, byte])
     var info = default(IpRecvInfo)
     while true:
-      let n = recvFrom(s, addr buf[0], buf.len, addr info, deadline)
+      let n = recvFrom(s, buf, addr info, deadline)
       if n < 0:
         result.error = if n == IoTimedOut: IoTimedOut else: PingFailed
         break

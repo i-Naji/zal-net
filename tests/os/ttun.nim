@@ -28,13 +28,11 @@ proc swapAt(b: var array[2048, byte]; i, j: int) =
 
 proc main() {.passive.} =
   var empty = default(TunDevice)
-  var byteBuf = 0'u8
-  assert recvInto(empty, addr byteBuf, -1) == InvalidInput
-  assert sendFrom(empty, addr byteBuf, -1) == InvalidInput
-  assert recvInto(empty, addr byteBuf, 0) == 0
-  assert sendFrom(empty, addr byteBuf, 0) == 0
-  assert recvInto(empty, addr byteBuf, 1) == ResourceClosed
-  assert sendFrom(empty, addr byteBuf, 1) == ResourceClosed
+  var byteBuf = [0'u8]
+  assert recvInto(empty, byteBuf.toOpenArray(0, -1)) == 0
+  assert sendFrom(empty, byteBuf.toOpenArray(0, -1)) == 0
+  assert recvInto(empty, byteBuf) == ResourceClosed
+  assert sendFrom(empty, byteBuf) == ResourceClosed
   close(empty)
   close(empty)
   echo "PASS empty TUN ownership and transfer bounds"
@@ -58,7 +56,7 @@ proc main() {.passive.} =
   var n = 0
   var hl = 0
   while true:                       # skip the system's own traffic (router solicitations, NetBIOS...)
-    n = recvInto(t, addr pkt[0], pkt.len, afterMs(3000))
+    n = recvInto(t, pkt, afterMs(3000))
     assert n > 0
     hl = int(pkt[0] and 0x0f) * 4
     if (pkt[0] shr 4) == 4 and pkt[9] == 17 and pkt[hl + 2] == 0 and pkt[hl + 3] == 9: break
@@ -81,7 +79,7 @@ proc main() {.passive.} =
   let c = sum16(cast[ptr UncheckedArray[byte]](addr pkt[0]), hl)
   pkt[10] = byte(c shr 8)
   pkt[11] = byte(c and 0xff)
-  assert sendFrom(t, addr pkt[0], n) == n
+  assert sendFrom(t, pkt.toOpenArray(0, n - 1)) == n
 
   var got = default(array[64, byte])
   var src = default(SocketAddress)

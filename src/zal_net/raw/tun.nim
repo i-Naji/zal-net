@@ -22,7 +22,7 @@
 ## var t = openTun()                     # "tun0", "utun5"...
 ## var buf = default(array[65536, byte])
 ## while true:
-##   let n = recvInto(t, addr buf[0], buf.len)   # one IP packet
+##   let n = recvInto(t, buf)              # one IP packet
 ##   ...
 ## ```
 
@@ -241,8 +241,10 @@ proc writeOnce(t: TunDevice; p: pointer; n: int): int =
   else:
     result = writeSome(t.fd, p, n)
 
-proc recvInto*(t: TunDevice; p: pointer; n: int; deadline = never): int {.passive.} =
-  ## One IP packet (TAP: one Ethernet frame) into p: its length, or <0.
+proc recvInto*(t: TunDevice; buf: var openArray[byte]; deadline = never): int {.passive.} =
+  ## One IP packet (TAP: one Ethernet frame) into `buf`: its length, or <0.
+  let p = dataPtr(buf)
+  let n = buf.len
   let d = limit(t.timeoutMs, deadline)
   var res = 0
   while true:
@@ -251,9 +253,11 @@ proc recvInto*(t: TunDevice; p: pointer; n: int; deadline = never): int {.passiv
     parkPoll(t.fd, {evRead}, d, res)
     if res <= 0: return (if res < 0: res else: -1)
 
-proc sendFrom*(t: TunDevice; p: pointer; n: int; deadline = never): int {.passive.} =
+proc sendFrom*(t: TunDevice; data: openArray[byte]; deadline = never): int {.passive.} =
   ## One IP packet (TAP: one Ethernet frame) into the kernel: its length,
   ## or <0.
+  let p = dataPtr(data)
+  let n = data.len
   let d = limit(t.timeoutMs, deadline)
   var res = 0
   while true:
@@ -267,5 +271,5 @@ proc sendFrom*(t: TunDevice; p: pointer; n: int; deadline = never): int {.passiv
       parkPoll(t.fd, {evWrite}, d, res)
       if res <= 0: return (if res < 0: res else: -1)
 
-template recv*(t: TunDevice; buf: var openArray[byte]): int = recvInto(t, dataPtr(buf), buf.len)
-template send*(t: TunDevice; buf: openArray[byte]): int = sendFrom(t, dataPtr(buf), buf.len)
+template recv*(t: TunDevice; buf: var openArray[byte]): int = recvInto(t, buf)
+template send*(t: TunDevice; buf: openArray[byte]): int = sendFrom(t, buf)

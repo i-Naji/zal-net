@@ -79,8 +79,10 @@ proc close*(s: var IpSocket) =
   if s.fd >= 0:
     closeFd(takeHandle(s.socket))
 
-proc sendTo*(s: IpSocket; p: pointer; n: int; dst: IpAddress; deadline = never): int {.passive.} =
+proc sendTo*(s: IpSocket; data: openArray[byte]; dst: IpAddress; deadline = never): int {.passive.} =
   ## One packet (the payload after the IP header, which the kernel adds).
+  let p = dataPtr(data)
+  let n = data.len
   let a = forFamily(initSocketAddress(dst, 0), s.family)
   let d = limit(s.timeoutMs, deadline)
   var res = 0
@@ -93,9 +95,11 @@ proc sendTo*(s: IpSocket; p: pointer; n: int; dst: IpAddress; deadline = never):
     parkPoll(s.fd, {evWrite}, d, res)
     if res <= 0: return (if res < 0: res else: -1)
 
-proc recvFrom*(s: IpSocket; p: pointer; n: int; info: nil ptr IpRecvInfo = nil; deadline = never): int {.passive.} =
+proc recvFrom*(s: IpSocket; buf: var openArray[byte]; info: nil ptr IpRecvInfo = nil; deadline = never): int {.passive.} =
   ## One packet: its length (header included when `info.headerLen` > 0), or
   ## <0 (IoTimedOut, -errno).
+  let p = dataPtr(buf)
+  let n = buf.len
   let d = limit(s.timeoutMs, deadline)
   var res = 0
   while true:
