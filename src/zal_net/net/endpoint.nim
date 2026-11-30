@@ -31,11 +31,9 @@ proc setIp*(d: var Endpoint; ip: openArray[byte]; port: uint16): bool =
 proc setName*(d: var Endpoint; name: openArray[char]; port: uint16): bool =
   ## 1..255 bytes, no NUL (it would cut the name short in the resolver).
   if name.len == 0 or name.len > 255: return false
-  var i = 0
-  while i < name.len:
+  for i in 0 ..< name.len:
     if name[i] == '\0': return false
     d.host[i] = name[i]
-    i = i + 1
   d.kind = epName
   d.hostLen = name.len
   d.port = port
@@ -50,15 +48,12 @@ proc hostString*(d: Endpoint): string =
   result = ""
   case d.kind
   of epName:
-    var i = 0
-    while i < d.hostLen:
+    for i in 0 ..< d.hostLen:
       result.add d.host[i]
-      i = i + 1
   of epIp4:
     result = $d.ip[0] & "." & $d.ip[1] & "." & $d.ip[2] & "." & $d.ip[3]
   of epIp6:
-    var g = 0
-    while g < 8:
+    for g in 0 ..< 8:
       if g > 0: result.add ':'
       let hi = int(d.ip[g * 2])
       let lo = int(d.ip[g * 2 + 1])
@@ -66,7 +61,6 @@ proc hostString*(d: Endpoint): string =
       result.add hexDigit(hi)
       result.add hexDigit(lo shr 4)
       result.add hexDigit(lo)
-      g = g + 1
   of epNone: discard
 
 proc formatEndpoint*(d: Endpoint): string =
@@ -88,10 +82,8 @@ proc parseHost*(s: openArray[char]; port: uint16; d: var Endpoint): bool =
   ## An IP literal (IPv6 without brackets) or a domain name.
   if s.len == 0 or s.len > 255: return false
   var text = newString(s.len)
-  var i = 0
-  while i < s.len:
+  for i in 0 ..< s.len:
     text[i] = s[i]
-    i = i + 1
   var ip = default(array[16, byte])
   if inet_pton(AF_INET, text.toCString, addr ip[0]) == 1:
     return setIp(d, ip.toOpenArray(0, 3), port)
@@ -113,16 +105,12 @@ proc parseHostPort*(s: openArray[char]; d: var Endpoint): bool =
     if s[colon - 1] != ']' or colon < 3: return
     var ip = default(array[16, byte])
     var text = newString(colon - 2)
-    var i = 0
-    while i < colon - 2:
+    for i in 0 ..< colon - 2:
       text[i] = s[i + 1]
-      i = i + 1
     if inet_pton(AF_INET6, text.toCString, addr ip[0]) != 1: return
     return setIp(d, ip, port)
-  var k = 0
-  while k < colon:
+  for k in 0 ..< colon:
     if s[k] == ':': return   # a bare IPv6 address needs brackets
-    k = k + 1
   result = parseHost(s.toOpenArray(0, colon - 1), port, d)
 
 

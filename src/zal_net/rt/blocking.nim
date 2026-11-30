@@ -348,12 +348,10 @@ proc joinBlockingPool*(): bool =
     if not blockingPoolStopped():
       release(gPoolLock)
       return false
-    var i = 0
-    while i < gWorkerCount:
+    for i in 0 ..< gWorkerCount:
       if not joinThread(gWorkers[i]):
         release(gPoolLock)
         return false
-      i = i + 1
     freeEventCount(gWake)
     atomicStore(gPoolState, 3, moRelease)
     release(gPoolLock)

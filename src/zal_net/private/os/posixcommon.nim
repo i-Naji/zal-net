@@ -69,11 +69,9 @@ proc wakePair*(r, w: var cint): bool =
   ## A non-blocking pipe.
   var fds = default(array[2, cint])
   if cPipe(addr fds[0]) != 0: return false
-  var k = 0
-  while k < 2:
+  for k in 0 ..< 2:
     discard sockNonblock(fds[k])
     setCloexec(fds[k])
-    k = k + 1
   r = fds[0]
   w = fds[1]
   result = true

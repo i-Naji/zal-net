@@ -107,13 +107,11 @@ proc wakeLeased*() {.sync.} =
   {.cast(assumeSync).}:
     let table = leased
     if table == nil: return
-    var r = 0
-    while r < leasedCap:
+    for r in 0 ..< leasedCap:
       var cur = atomicLoad(table[r], moSequentiallyConsistent)
       if cur > 0 and atomicCompareExchange(table[r], cur, -cur, moSequentiallyConsistent):
         signalWake(cint(cur - 1))
         atomicStore(table[r], cur, moSequentiallyConsistent)
-      r = r + 1
 
 proc drainWake*(r: cint) =
   when defined(linux):

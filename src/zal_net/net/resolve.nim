@@ -12,10 +12,8 @@ proc resolve*(host: string; port: uint16; family: cint = 0; sockType = SOCK_STRE
   if cancelled(tok): return
   var addrs {.noinit.}: array[MaxAddrs, SockAddrBuf]
   let n = resolveAsync(host, port, sockType, family, resolveBuffer(addrs), deadline, tok)
-  var i = 0
-  while i < n:
+  for i in 0 ..< n:
     result.add SocketAddress(raw: addrs[i])
-    i = i + 1
 
 proc resolve4*(host: string; port: uint16; deadline = never;
                tok: nil CancelToken = nil): seq[SocketAddress] {.passive.} =

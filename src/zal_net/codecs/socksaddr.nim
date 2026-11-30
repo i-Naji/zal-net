@@ -36,10 +36,8 @@ proc viewSocksAddr*(p: ptr UncheckedArray[byte]; start, limit: int; v: var Socks
     let n = int(p[i])
     i = i + 1
     if n == 0 or i + n + 2 > limit: return
-    var k = 0
-    while k < n:
+    for k in 0 ..< n:
       if p[i + k] == 0: return
-      k = k + 1
     v.kind = epName
     v.off = i
     v.len = n

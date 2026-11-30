@@ -11,10 +11,8 @@ proc startLookup(e: ptr DatagramEngine; slot: int): bool =
 
 proc sameKey(k: ptr UncheckedArray[byte]; kLen: int; p: ptr UncheckedArray[byte]; n: int): bool {.inline.} =
   if kLen != n: return false
-  var i = 0
-  while i < n:
+  for i in 0 ..< n:
     if k[i] != p[i]: return false
-    i = i + 1
   result = true
 
 proc forward(e: ptr DatagramEngine; slot: int; pkt: Packet; now: int64) =
@@ -94,19 +92,15 @@ proc pickAddr(addrs: ptr UncheckedArray[SockAddrBuf]; n: int): int =
   ## An IPv4 address (plain or mapped) when the name has one: a datagram
   ## gets no connect error to fall back on, and IPv4 reaches more hosts.
   result = 0
-  var i = 0
-  while i < n:
+  for i in 0 ..< n:
     let raw = cast[ptr UncheckedArray[byte]](addr addrs[i].ss)
     let fam = cint(addrs[i].ss.ss_family)
     if fam == AF_INET: return i
     if fam == AF_INET6 and raw[18] == 0xff and raw[19] == 0xff:
       var zero = true
-      var k = 8
-      while k < 18:
+      for k in 8 ..< 18:
         if raw[k] != 0: zero = false
-        k = k + 1
       if zero: return i
-    i = i + 1
 
 proc disposeSetup(j: JobPtr) {.nimcall.} =
   let setup = cast[ptr LegSetupJob](j)

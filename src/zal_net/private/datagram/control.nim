@@ -67,25 +67,21 @@ proc pxDone(e: ptr DatagramEngine; req: ptr ResolveJob; now: int64) =
     px.unix = now
 
 proc forgetPx(e: ptr DatagramEngine) =
-  var i = 0
-  while i < e.px.len:
+  for i in 0 ..< e.px.len:
     let req = e.px[i].req
     if req != nil: releaseJob(addr req.job)
-    i = i + 1
   e.px = @[]
 
 proc refreshPx(e: ptr DatagramEngine; now: int64) =
   ## Look up proxy servers whose address is missing, failed a while ago,
   ## or is old.
-  var i = 0
-  while i < e.px.len:
+  for i in 0 ..< e.px.len:
     let px = addr e.px[i]
     if px.gen != 0 and px.req == nil and
        (px.state == DnsNone or
         (px.state == DnsFailed and now - px.unix >= DnsFailSec) or
         (px.state == DnsOk and now - px.unix >= DnsCacheSec)):
       lookupPx(e, i, now)
-    i = i + 1
 
 proc invalidateRoutes*(e: ptr DatagramEngine) =
   ## Every association routes its next datagram again (after a reload).
@@ -122,10 +118,8 @@ proc setLeg*(e: ptr DatagramEngine; i: int; kind: ptr LegKind; settings: pointer
 
 proc removeInbound(e: ptr DatagramEngine; slot: int) =
   let ib = addr e.listeners[slot]
-  var i = 0
-  while i < e.assocs.len:
+  for i in 0 ..< e.assocs.len:
     if isLive(e.idx, i) and e.assocs[i].inb == slot: dropAssoc(e, i, EndRemoved)
-    i = i + 1
   unbind(ib)
   closeEngineFd(e, ib.fd)
   ib[] = default(DatagramListener)
@@ -163,12 +157,10 @@ proc handleMsg(e: ptr DatagramEngine; m: ptr EngineMsg) =
     else:
       discard closeRaw(m.fd)
   of MsgRemove:
-    var i = 0
-    while i < e.listeners.len:
+    for i in 0 ..< e.listeners.len:
       if e.listeners[i].used and e.listeners[i].id == m.id:
         removeInbound(e, i)
         m.ok = true
-      i = i + 1
   of MsgStop:
     e.running = false
     m.ok = true
@@ -201,8 +193,7 @@ proc tick(e: ptr DatagramEngine; now: int64; replies: var MmsgBatch) =
   ## Expire idle associations, end those whose owner is not alive, report
   ## bytes; refresh leg servers' addresses.
   refreshPx(e, now)
-  var i = 0
-  while i < e.assocs.len:
+  for i in 0 ..< e.assocs.len:
     if isLive(e.idx, i):
       let a = addr e.assocs[i]
       if not stillOwned(e, a):          # before idle: a kick is the better reason
@@ -214,7 +205,6 @@ proc tick(e: ptr DatagramEngine; now: int64; replies: var MmsgBatch) =
         if now - a.lastUnix > e.natSec: dropAssoc(e, i, EndIdle)
       else:
         flushBytes(e, a)
-    i = i + 1
 
 # ----------------------------------------------------------------- the thread
 

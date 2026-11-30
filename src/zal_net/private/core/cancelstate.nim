@@ -120,10 +120,8 @@ proc cancel*(t: nil CancelToken) =
       if last == nil: woken = n
       else: last.tnext = n
       last = n
-  var i = 0
-  while i < t.fdLen:
+  for i in 0 ..< t.fdLen:
     discard sockShutdown(t.fds[i], 2.cint)
-    i = i + 1
   var kids: seq[CancelToken] = @[]
   var c = t.child
   while c != nil:

@@ -103,11 +103,9 @@ proc ingestPlain(r: Relay; d: DirectionPtr): int {.noinline.} =
     # No gaps between the slots: one plain read.
     n = recvSome(d.src, bufAt(d, slotOff(d, 0)), d.slotCount * d.slotMax)
   else:
-    var i = 0
-    while i < d.slotCount:
+    for i in 0 ..< d.slotCount:
       d.iov[i].iov_base = bufAt(d, slotOff(d, i))
       d.iov[i].iov_len = csize_t(d.slotMax)
-      i = i + 1
     n = readvSome(d.src, addr d.iov[0], d.slotCount)
   if n > 0:
     touchIo(addr r.lastIo)
@@ -122,11 +120,9 @@ proc ingestPlain(r: Relay; d: DirectionPtr): int {.noinline.} =
 proc prepareEmit(r: Relay; d: DirectionPtr): bool {.noinline.} =
   let f = d.dstFramer
   if f != nil: return f.seal(r, d)
-  var i = 0
-  while i < d.nspans:
+  for i in 0 ..< d.nspans:
     d.iov[i].iov_base = bufAt(d, d.spans[i].off)
     d.iov[i].iov_len = csize_t(d.spans[i].len)
-    i = i + 1
   d.iovAt = 0
   d.iovEnd = d.nspans
   result = true

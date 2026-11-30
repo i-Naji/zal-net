@@ -126,13 +126,11 @@ proc tuneAccepted*(fd: cint; noDelay: bool) {.inline.} =
 var gStopInstalled: int
 
 proc closeListeners() =
-  var i = 0
-  while i < MaxListeners:
+  for i in 0 ..< MaxListeners:
     let fd = listenerFd(i)
     if fd >= 0:
       discard shutdownRaw(fd, 2.cint)
       discard closeRaw(fd)
-    i = i + 1
 
 when defined(windows):
   proc onStopSignal(sig: cint): cint {.noconv.} =
@@ -456,13 +454,11 @@ proc stopAccepting*() =
   ## caller for up to 100 ms per listener while the wake connection
   ## completes.
   markAcceptStopped()
-  var i = 0
-  while i < MaxListeners:
+  for i in 0 ..< MaxListeners:
     let fd = listenerFd(i)
     if fd >= 0:
       discard pokeListener(fd)
       beWakeAcceptors(fd)
-    i = i + 1
 
 proc closeListener*(fd: cint; acceptors = 1;
                     deadline = afterMs(5000)): WaitResult {.passive.} =

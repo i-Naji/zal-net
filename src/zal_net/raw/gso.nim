@@ -54,10 +54,8 @@ proc sameAddr*(a, b: SockAddrBuf): bool =
   if a.len != b.len: return false
   let x = cast[ptr UncheckedArray[byte]](unsafeAddr a.ss)
   let y = cast[ptr UncheckedArray[byte]](unsafeAddr b.ss)
-  var i = 0
-  while i < int(a.len):
+  for i in 0 ..< int(a.len):
     if x[i] != y[i]: return false
-    i = i + 1
   result = true
 
 proc sendEach(r: ptr GsoRun) =

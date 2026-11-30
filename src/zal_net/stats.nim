@@ -35,10 +35,8 @@ proc inc*(c: ShardedCounter; v = 1'i64) {.inline.} =
 
 proc total*(c: ShardedCounter): int64 =
   result = 0
-  var s = 0
-  while s < c.shards:
+  for s in 0 ..< c.shards:
     result = result + atomicLoad(c.slots[s * SlotWords], moRelaxed)
-    s = s + 1
 
 proc takeDelta*(c: ShardedCounter; mark: var int64): int64 =
   ## What was added since `mark`, which moves to the current total.
@@ -67,18 +65,14 @@ proc inc*(s: CounterSet; idx: int; v = 1'i64) {.inline.} =
 
 proc total*(s: CounterSet; idx: int): int64 =
   result = 0
-  var sh = 0
-  while sh < s.shards:
+  for sh in 0 ..< s.shards:
     result = result + atomicLoad(s.slots[sh * s.rowWords + idx], moRelaxed)
-    sh = sh + 1
 
 proc clear*(s: CounterSet; idx: int) =
   ## Zero counter `idx` on every shard, for reuse. Adds racing with the
   ## clear may survive it; clear a counter nobody is adding to.
-  var sh = 0
-  while sh < s.shards:
+  for sh in 0 ..< s.shards:
     atomicStore(s.slots[sh * s.rowWords + idx], 0'i64, moRelaxed)
-    sh = sh + 1
 
 proc len*(s: CounterSet): int {.inline.} = s.n
 

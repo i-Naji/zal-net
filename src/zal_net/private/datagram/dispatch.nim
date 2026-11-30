@@ -30,8 +30,7 @@ proc inboundReady(e: ptr DatagramEngine; ib: int; b: var MmsgBatch; now: int64) 
   let n = receiveAdaptive(e.adaptiveBatching, e.inBudget, e.listeners[ib].fd, b)
   let codec = e.listeners[ib].kind
   if n <= 0 or codec == nil: return
-  var k = 0
-  while k < n:
+  for k in 0 ..< n:
     # A GRO-coalesced datagram holds several client datagrams.
     let total = datagramLen(b, k)
     var seg = groSegment(b, k)
@@ -43,7 +42,6 @@ proc inboundReady(e: ptr DatagramEngine; ib: int; b: var MmsgBatch; now: int64) 
                      addr b.slots[k].name, peerLen(b, k), now)
       off = off + len
       if off >= total: break
-    k = k + 1
   flushRun(e.tx, addr e.fwd, false)
 
 proc emitReply(e: ptr DatagramEngine; slot: int; fd: cint; src: EndpointView;
@@ -88,8 +86,7 @@ proc legReady(e: ptr DatagramEngine; slot: int; b: var MmsgBatch; now: int64) =
   if n <= 0: return
   let fd = replyFd(e, a)
   if fd < 0: return
-  var i = 0
-  while i < n:
+  for i in 0 ..< n:
     let total = datagramLen(b, i)
     let src = socketEndpointView(addr b.slots[i].name, peerLen(b, i))
     var seg = groSegment(b, i)
@@ -101,7 +98,6 @@ proc legReady(e: ptr DatagramEngine; slot: int; b: var MmsgBatch; now: int64) =
                 len, now)
       off = off + len
       if off >= total: break
-    i = i + 1
   flushRun(e.tx, addr e.reply, true)
   flushOut(e.tx, fd)
   a.lastUnix = now
@@ -114,16 +110,12 @@ proc sameSock(x: ptr SockaddrStorage; y: ptr SockaddrStorage): bool =
   let q = cast[ptr UncheckedArray[byte]](y)
   let fam = cint(x.ss_family)
   if fam == AF_INET:
-    var i = 2
-    while i < 8:
+    for i in 2 ..< 8:
       if p[i] != q[i]: return false
-      i = i + 1
   elif fam == AF_INET6:
     if p[2] != q[2] or p[3] != q[3]: return false
-    var i = 8
-    while i < 24:
+    for i in 8 ..< 24:
       if p[i] != q[i]: return false
-      i = i + 1
   else:
     return false
   result = true
@@ -139,8 +131,7 @@ proc pxReady(e: ptr DatagramEngine; slot: int; b: var MmsgBatch; now: int64) =
   let lk = a.pxKind
   let st = a.pxState
   if st == nil: return
-  var i = 0
-  while i < n:
+  for i in 0 ..< n:
     if sameSock(addr a.pxAddr.ss, addr b.slots[i].name):
       let total = datagramLen(b, i)
       var seg = groSegment(b, i)
@@ -157,7 +148,6 @@ proc pxReady(e: ptr DatagramEngine; slot: int; b: var MmsgBatch; now: int64) =
           emitReply(e, slot, fd, src,
                     cast[ptr UncheckedArray[byte]](addr p[po]), pl, now)
         off = off + len
-    i = i + 1
   flushRun(e.tx, addr e.reply, true)
   flushOut(e.tx, fd)
   a.lastUnix = now

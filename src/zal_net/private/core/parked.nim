@@ -44,7 +44,5 @@ proc interruptParked*() {.sync.} =
   {.cast(assumeSync).}:
     let table = gParked
     if table == nil: return
-    var fd = 0
-    while fd < gParkedCap:
+    for fd in 0 ..< gParkedCap:
       if atomicLoad(table[fd], moSequentiallyConsistent) > 0: discard sockShutdown(cint(fd), 2)
-      fd = fd + 1

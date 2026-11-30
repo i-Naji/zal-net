@@ -408,10 +408,8 @@ proc listAssocs*(e: ptr DatagramEngine; outp: ptr seq[AssocInfo]; limit: int): i
   postEngineMsg(e, addr m.msg)
   if waitEngineMsg(addr m.msg, afterMs(1000)) and m.msg.ok:
     let items = listItems(m)
-    var i = 0
-    while i < m.n:
+    for i in 0 ..< m.n:
       outp[].add items[i]
-      i = i + 1
     result = m.total
   releaseEngineMsg(addr m.msg)
 

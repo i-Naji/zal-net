@@ -68,8 +68,7 @@ when defined(windows):
     result = @[]
     var buf = newSeq[NnIfInfo](64)
     let n = int(nnIfList(addr buf[0], cint(buf.len)))
-    var i = 0
-    while i < n:
+    for i in 0 ..< n:
       var ni = NetworkInterface(index: uint32(buf[i].index), mtu: int(buf[i].mtu), addresses: @[])
       var k = 0
       while k < buf[i].name.len and buf[i].name[k] != '\0':
@@ -88,7 +87,6 @@ when defined(windows):
         ni.addresses.add InterfaceAddress(ip: ip, prefixLen: int(a.prefix))
         k = k + 1
       result.add ni
-      i = i + 1
 
   proc interfaceByIndex*(index: uint32): NetworkInterface =
     result = NetworkInterface(mtu: -1, addresses: @[])
@@ -150,13 +148,11 @@ else:
     let p = cast[ptr UncheckedArray[byte]](mask)
     let off = if v6: 8 else: 4
     let n = if v6: 16 else: 4
-    var i = 0
-    while i < n:
+    for i in 0 ..< n:
       var b = p[off + i]
       while b != 0:
         result = result + int(b and 1)
         b = b shr 1
-      i = i + 1
 
   proc mtuOf(name: string): int =
     ## SIOCGIFMTU through a throwaway socket.
@@ -188,10 +184,8 @@ else:
       next = p.ifa_next
       let name = cstr(p.ifa_name)
       var k = -1
-      var j = 0
-      while j < result.len:
+      for j in 0 ..< result.len:
         if result[j].name == name: k = j
-        j = j + 1
       if k < 0:
         var ni = NetworkInterface(name: name, mtu: -1, addresses: @[])
         var nm = name

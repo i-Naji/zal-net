@@ -104,8 +104,7 @@ proc initBatch*(b: var MmsgBatch; cap: int; recvCtrl = false): bool =
     b.cap = 0
     return false
   b.hdrs = newSeq[MmsgHdr](cap)
-  var i = 0
-  while i < cap:
+  for i in 0 ..< cap:
     b.slots[i].iov.iov_base = addr b.slots[i].buf[0]
     b.slots[i].iov.iov_len = csize_t(UdpMax)
     b.hdrs[i].msg_hdr.msg_name = addr b.slots[i].name
@@ -120,7 +119,6 @@ proc initBatch*(b: var MmsgBatch; cap: int; recvCtrl = false): bool =
       b.hdrs[i].msg_hdr.msg_controllen = 0
     b.hdrs[i].msg_hdr.msg_flags = 0
     b.hdrs[i].msg_len = 0
-    i = i + 1
   result = true
 
 proc freeBatch*(b: var MmsgBatch) =
@@ -137,12 +135,10 @@ proc recvmmsgBatch*(fd: cint; b: var MmsgBatch; flags: cint; maximum = 0): int =
   if b.cap < 1 or b.cap > MaxBatchSlots or b.hdrs.len < b.cap or b.slots == nil or
      maximum < 0 or maximum > b.cap: return InvalidInput
   let count = if maximum == 0: b.cap else: maximum
-  var i = 0
-  while i < b.used:
+  for i in 0 ..< b.used:
     b.hdrs[i].msg_hdr.msg_namelen = cuint(sizeof(SockaddrStorage))
     b.hdrs[i].msg_hdr.msg_flags = 0
     if b.ctrl: b.hdrs[i].msg_hdr.msg_controllen = csize_t(CtrlLen)
-    i = i + 1
   result = recvmmsgRaw(fd, addr b.hdrs[0], cuint(count), flags)
   b.used = if result > 0: result else: 0
 

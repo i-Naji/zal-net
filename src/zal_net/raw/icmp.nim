@@ -121,10 +121,8 @@ else:
     pkt[5] = byte(id and 0xff)
     pkt[6] = byte(sq shr 8)
     pkt[7] = byte(sq and 0xff)
-    var i = 8
-    while i < size:
+    for i in 8 ..< size:
       pkt[i] = byte(i and 0xff)
-      i = i + 1
     if not v6:   # the kernel fills the ICMPv6 checksum (it covers a pseudo header)
       let c = checksum(cast[ptr UncheckedArray[byte]](addr pkt[0]), size)
       pkt[2] = byte(c shr 8)

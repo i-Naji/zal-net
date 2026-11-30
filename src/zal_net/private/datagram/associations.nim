@@ -13,12 +13,10 @@ proc growRecords(e: ptr DatagramEngine) =
   if e.assocs.len < e.idx.cap:
     let old = e.assocs.len
     e.assocs.setLen(e.idx.cap)
-    var i = old
-    while i < e.assocs.len:
+    for i in old ..< e.assocs.len:
       e.assocs[i].legFd = -1
       e.assocs[i].pxFd = -1
       e.assocs[i].pxCtl = -1
-      i = i + 1
 
 proc assocAt*(e: ptr DatagramEngine; slot: int): ptr Assoc {.inline.} = addr e.assocs[slot]
 
@@ -139,11 +137,9 @@ proc peerKey*(peer: ptr SockaddrStorage; peerLen: cuint): uint64 =
   elif cint(peer.ss_family) == AF_INET6 and peerLen >= 24:
     lo = 2
     hi = 24
-  var i = lo
-  while i < hi:
+  for i in lo ..< hi:
     if i < 4 or i >= 8 or cint(peer.ss_family) == AF_INET:   # skip the IPv6 flow label
       h = (h xor uint64(raw[i])) * 0x100000001b3'u64
-    i = i + 1
   h = h xor uint64(peer.ss_family)
   result = (h xor (h shr 29)) * 0xbf58476d1ce4e5b9'u64
 
@@ -153,11 +149,9 @@ proc samePeer*(a: ptr Assoc; peer: ptr SockaddrStorage; peerLen: cuint): bool =
   let x = cast[ptr UncheckedArray[byte]](addr a.peer.ss)
   let y = cast[ptr UncheckedArray[byte]](peer)
   let fam = cint(peer.ss_family)
-  var i = 2
   let hi = if fam == AF_INET: 8 elif fam == AF_INET6: 24 else: int(peerLen)
-  while i < hi:
+  for i in 2 ..< hi:
     if (fam != AF_INET6 or i < 4 or i >= 8) and x[i] != y[i]: return false
-    i = i + 1
   result = true
 
 proc liveAssocs*(e: ptr DatagramEngine): int {.inline.} = atomicLoad(e.live, moRelaxed)

@@ -99,10 +99,8 @@ proc newResolveJob(host: openArray[char]; port: uint16; sockType, family: cint):
   result = nil
   if not validHost(host): return
   let r = cast[ptr ResolveJob](newJob(sizeof(ResolveJob), runResolve))
-  var i = 0
-  while i < host.len:
+  for i in 0 ..< host.len:
     r.host[i] = host[i]
-    i = i + 1
   r.host[host.len] = '\0'
   r.hostLen = host.len
   r.port = port
@@ -141,10 +139,8 @@ proc hostSlot(host: openArray[char]): int =
 
 proc sameHost(e: ptr DnsEntry; host: openArray[char]; sockType, family: cint): bool =
   if e.hostLen != host.len or e.sockType != sockType or e.family != family: return false
-  var i = 0
-  while i < host.len:
+  for i in 0 ..< host.len:
     if lowerAscii(e.host[i]) != lowerAscii(host[i]): return false
-    i = i + 1
   result = true
 
 proc cacheLookup(host: openArray[char]; port: uint16; sockType, family: cint;
@@ -155,18 +151,14 @@ proc cacheLookup(host: openArray[char]; port: uint16; sockType, family: cint;
     let now = int64(monoNow())
     let s = hostSlot(host)
     acquire(dnsCacheLock)
-    var i = 0
-    while i < DnsProbe:
+    for i in 0 ..< DnsProbe:
       let e = addr dnsCache[(s + i) and (DnsSlots - 1)]
       if e.expires > now and sameHost(e, host, sockType, family):
-        var k = 0
-        while k < e.n:
+        for k in 0 ..< e.n:
           outp[k] = e.addrs[k]
           setPort(outp[k], port)
-          k = k + 1
         result = e.n
         break
-      i = i + 1
     release(dnsCacheLock)
 
 proc cacheStore(req: ptr ResolveJob) =
@@ -179,24 +171,20 @@ proc cacheStore(req: ptr ResolveJob) =
     let s = hostSlot(req.host.toOpenArray(0, hostLen - 1))
     acquire(dnsCacheLock)
     var victim = addr dnsCache[s]
-    var i = 0
-    while i < DnsProbe:
+    for i in 0 ..< DnsProbe:
       let e = addr dnsCache[(s + i) and (DnsSlots - 1)]
       if sameHost(e, req.host.toOpenArray(0, hostLen - 1), req.sockType, req.family):
         victim = e
         break
       if e.expires < victim.expires: victim = e
-      i = i + 1
     victim.expires = now + DnsTtlNs
     victim.sockType = req.sockType
     victim.family = req.family
     victim.hostLen = hostLen
     copyMem(addr victim.host[0], addr req.host[0], hostLen)
     victim.n = req.n
-    var k = 0
-    while k < req.n:
+    for k in 0 ..< req.n:
       victim.addrs[k] = req.addrs[k]
-      k = k + 1
     release(dnsCacheLock)
 
 proc forgetHost*(host: string; sockType, family: cint) =
@@ -205,11 +193,9 @@ proc forgetHost*(host: string; sockType, family: cint) =
     if host.len == 0 or host.len > 255: return
     let s = hostSlot(host.toOpenArray(0, host.len - 1))
     acquire(dnsCacheLock)
-    var i = 0
-    while i < DnsProbe:
+    for i in 0 ..< DnsProbe:
       let e = addr dnsCache[(s + i) and (DnsSlots - 1)]
       if sameHost(e, host.toOpenArray(0, host.len - 1), sockType, family): e.expires = 0
-      i = i + 1
     release(dnsCacheLock)
 
 proc resolveAsync*(host: string; port: uint16; sockType, family: cint;
@@ -239,10 +225,8 @@ proc resolveAsync*(host: string; port: uint16; sockType, family: cint;
     let outcome = awaitJob(addr r.job, deadline, tok)
     if outcome == wrReady:
       cacheStore(r)
-      var i = 0
-      while i < r.n:
+      for i in 0 ..< r.n:
         outp[i] = r.addrs[i]
-        i = i + 1
       result = r.n
     elif outcome == wrCancelled:
       result = ECancelled
@@ -268,8 +252,6 @@ proc submitResolve*(host: openArray[char]; port: uint16; sockType, family: cint;
 proc resolveResult*(r: ptr ResolveJob; outp: ptr UncheckedArray[SockAddrBuf]): int =
   ## Delivered addresses (also cached), or a negative resolver failure.
   if r.n > 0: cacheStore(r)
-  var i = 0
-  while i < r.n:
+  for i in 0 ..< r.n:
     outp[i] = r.addrs[i]
-    i = i + 1
   result = r.n

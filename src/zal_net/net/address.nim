@@ -55,10 +55,8 @@ proc ipLen*(ip: IpAddress): int {.inline.} = (if ip.family == ipv4: 4 else: 16)
 proc isMapped4*(ip: IpAddress): bool =
   ## ::ffff:a.b.c.d, how a dual-stack socket reports IPv4 peers.
   if ip.family != ipv6 or ip.bytes[10] != 0xff or ip.bytes[11] != 0xff: return false
-  var i = 0
-  while i < 10:
+  for i in 0 ..< 10:
     if ip.bytes[i] != 0: return false
-    i = i + 1
   result = true
 
 proc unmapped*(ip: IpAddress): IpAddress =
@@ -67,10 +65,8 @@ proc unmapped*(ip: IpAddress): IpAddress =
 
 proc isUnspecified*(ip: IpAddress): bool =
   result = true
-  var i = 0
-  while i < ipLen(ip):
+  for i in 0 ..< ipLen(ip):
     if ip.bytes[i] != 0: return false
-    i = i + 1
 
 proc isLoopback*(ip: IpAddress): bool =
   let u = unmapped(ip)
@@ -79,10 +75,8 @@ proc isLoopback*(ip: IpAddress): bool =
 
 proc `==`*(a, b: IpAddress): bool =
   if a.family != b.family: return false
-  var i = 0
-  while i < ipLen(a):
+  for i in 0 ..< ipLen(a):
     if a.bytes[i] != b.bytes[i]: return false
-    i = i + 1
   result = true
 
 proc parseIp*(s: string; ip: var IpAddress): bool =
@@ -127,10 +121,8 @@ proc unixAddress*(path: string): SocketAddress =
       p[0] = byte(AfUnix)
       p[1] = 0
       p[2] = 0                     # the abstract namespace
-      var k = 1
-      while k < path.len:
+      for k in 1 ..< path.len:
         p[2 + k] = byte(path[k])
-        k = k + 1
       result.raw.len = cuint(2 + path.len)
       return
   for ch in path:
@@ -142,10 +134,8 @@ proc unixAddress*(path: string): SocketAddress =
   else:
     p[0] = byte(AfUnix)
     p[1] = 0
-  var i = 0
-  while i < path.len:
+  for i in 0 ..< path.len:
     p[2 + i] = byte(path[i])
-    i = i + 1
   result.raw.len = cuint(n)
 
 proc fromRaw*(sa: SockAddrBuf): SocketAddress {.inline.} = SocketAddress(raw: sa)
@@ -179,10 +169,8 @@ proc path*(a: SocketAddress): string =
   let p = cast[ptr UncheckedArray[byte]](unsafeAddr a.raw.ss)
   if int(a.raw.len) > 2 and p[2] == 0:
     result.add '@'
-    var k = 3
-    while k < int(a.raw.len):
+    for k in 3 ..< int(a.raw.len):
       result.add char(p[k])
-      k = k + 1
     return
   var i = 2
   while i < int(a.raw.len) and p[i] != 0:
@@ -208,20 +196,16 @@ proc splitHostPort*(s: string; host: var string; port: var uint16): bool =
   ## "host:port", "1.2.3.4:port" or "[v6]:port" into its parts.
   result = false
   var colon = -1
-  var i = s.len - 1
-  while i >= 0:
+  for i in countdown(s.len - 1, 0):
     if s[i] == ':':
       colon = i
       break
-    i = i - 1
   if colon <= 0 or colon == s.len - 1: return
   var p = 0
-  i = colon + 1
-  while i < s.len:
+  for i in colon + 1 ..< s.len:
     if s[i] < '0' or s[i] > '9': return
     p = p * 10 + ord(s[i]) - ord('0')
     if p > 65535: return
-    i = i + 1
   host = s.substr(0, colon - 1)
   if host.len >= 2 and host[0] == '[' and host[host.len - 1] == ']':
     host = host.substr(1, host.len - 2)

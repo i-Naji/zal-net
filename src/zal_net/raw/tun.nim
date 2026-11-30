@@ -129,10 +129,8 @@ proc openTun*(name = ""; tap = false; timeoutMs = 0): TunDevice =
       return
     var unit = 0'u32
     if name.len > 4 and name[0 .. 3] == "utun":
-      var k = 4
-      while k < name.len:
+      for k in 4 ..< name.len:
         unit = unit * 10 + uint32(ord(name[k]) - ord('0'))
-        k = k + 1
       unit = unit + 1
     var sc = default(array[32, byte])                       # struct sockaddr_ctl
     sc[0] = 32

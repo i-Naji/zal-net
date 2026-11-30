@@ -169,10 +169,8 @@ proc format(l: var Line; rec: ptr LogRec) =
   of lvWarn: putStr(l, "WARN ")
   of lvError: putStr(l, "ERROR ")
   of lvOff: discard
-  var i = 0
-  while i < int(rec.len):
+  for i in 0 ..< int(rec.len):
     put(l, rec.text[i])
-    i = i + 1
   put(l, '\n')
 
 proc writeAllFd(p: pointer; n: int) =
@@ -189,9 +187,8 @@ proc drainOnce() =
   var outLen = 0
   var line = default(Line)
   var rec = default(LogRec)
-  var sh = 0
   var total = 0
-  while sh < gShards:
+  for sh in 0 ..< gShards:
     let r = addr gRings[sh]
     while true:
       acquire(r.lock)
@@ -223,7 +220,6 @@ proc drainOnce() =
         outLen = 0
       copyMem(addr obuf[outLen], addr line.buf[0], line.len)
       outLen = outLen + line.len
-    sh = sh + 1
   if outLen > 0: writeAllFd(addr obuf[0], outLen)
   if total > 0: discard atomicFetchSub(gPending, total, moAcquireRelease)
 
@@ -243,10 +239,8 @@ proc loggerMain(arg: nil pointer) {.nimcall.} =
     drainOnce()
 
 proc releaseRings() =
-  var i = 0
-  while i < gShards:
+  for i in 0 ..< gShards:
     freeShared(gRings[i].recs)
-    i = i + 1
   if gShards > 0: freeShared(gRings)
   gShards = 0
 
@@ -265,10 +259,8 @@ proc initLogger*(fd: cint = 2; level = lvInfo; ringSlots = 1024): bool =
   gShards = max(1, beShardCount())
   gSlots = max(16, ringSlots)
   gRings = cast[ptr UncheckedArray[Ring]](requireShared(gShards * sizeof(Ring)))
-  var i = 0
-  while i < gShards:
+  for i in 0 ..< gShards:
     gRings[i].recs = cast[ptr UncheckedArray[LogRec]](requireShared(gSlots * sizeof(LogRec)))
-    i = i + 1
   gWallOffset = realtimeNs() - int64(monoNow())
   atomicStore(gLevel, ord(level), moRelaxed)
   if not startJoinable(gWorker, loggerMain, nil):

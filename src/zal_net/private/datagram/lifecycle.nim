@@ -35,14 +35,10 @@ proc runEngine(e: ptr DatagramEngine; inB, legB: var MmsgBatch) {.passive.} =
     refreshEngine(e, now, lastTick, legB)
     if e.retired.len != 0: drainRetired(e)
 proc shutdownEngine(e: ptr DatagramEngine) =
-  var i = 0
-  while i < e.assocs.len:
+  for i in 0 ..< e.assocs.len:
     dropAssoc(e, i, EndStop)
-    i = i + 1
-  i = 0
-  while i < e.listeners.len:
+  for i in 0 ..< e.listeners.len:
     if e.listeners[i].used: removeInbound(e, i)
-    i = i + 1
   forgetPx(e)
   # Detach now. Jobs retain only the inbox state and their own inputs/results.
   let h = e.hooks
@@ -63,16 +59,12 @@ template engineBody(e: ptr DatagramEngine) =
   initAssoc(e.idx, initial, e.assocLimit)
   e.assocs = newSeq[Assoc](initial)
   e.listeners = newSeq[DatagramListener](e.listenerLimit)
-  var i = 0
-  while i < e.listeners.len:
+  for i in 0 ..< e.listeners.len:
     e.listeners[i].fd = -1
-    i = i + 1
-  i = 0
-  while i < initial:
+  for i in 0 ..< initial:
     e.assocs[i].legFd = -1
     e.assocs[i].pxFd = -1
     e.assocs[i].pxCtl = -1
-    i = i + 1
   var inB = default(MmsgBatch)
   var outB = default(MmsgBatch)
   var legB = default(MmsgBatch)

@@ -20,10 +20,8 @@ proc slotHash(id: uint64; mask: int): int {.inline.} =
   int(((id * 0x9E3779B97F4A7C15'u64) shr 17) and uint64(mask))
 
 proc clearIndex(t: var AssocIndex) =
-  var i = 0
-  while i < t.index.len:
+  for i in 0 ..< t.index.len:
     t.index[i] = -1
-    i = i + 1
 
 proc initAssoc*(t: var AssocIndex; initial, maxSlots: int) =
   ## `initial` and `maxSlots` are powers of two.
@@ -34,10 +32,8 @@ proc initAssoc*(t: var AssocIndex; initial, maxSlots: int) =
   t.nextFree = newSeq[int](initial)
   t.index = newSeq[int32](initial * 2)
   clearIndex(t)
-  var i = 0
-  while i < initial:
+  for i in 0 ..< initial:
     t.nextFree[i] = if i + 1 < initial: i + 1 else: -1
-    i = i + 1
   t.freeHead = 0
   t.count = 0
 
@@ -70,18 +66,14 @@ proc grow(t: var AssocIndex): bool =
   t.ids.setLen(n)
   t.live.setLen(n)
   t.nextFree.setLen(n)
-  var i = old
-  while i < n:
+  for i in old ..< n:
     t.nextFree[i] = if i + 1 < n: i + 1 else: t.freeHead
-    i = i + 1
   t.freeHead = old
   t.cap = n
   t.index = newSeq[int32](n * 2)
   clearIndex(t)
-  i = 0
-  while i < old:
+  for i in 0 ..< old:
     if t.live[i]: indexPut(t, i)
-    i = i + 1
   result = true
 
 proc claim*(t: var AssocIndex; id: uint64): int =
