@@ -72,7 +72,7 @@ type
     ##
     ## This is a proc and not a destructor on a base object because the
     ## compiler does not run a derived object's destructor through a base
-    ## `ref` (4ba90a78): a layer released that way kept its socket open.
+    ## `ref` (3cc83e2f): a layer released that way kept its socket open.
 
   Conn* = object
     slot: cint           ## the descriptor plus one, so a zeroed value owns nothing

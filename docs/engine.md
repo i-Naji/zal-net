@@ -26,7 +26,8 @@ A protocol that keeps changing the bytes after its handshake, such as TLS,
 goes on the `Conn` as a layer, and the program keeps calling `read` and
 `write`. A layer is a context pointer, a `StreamOps` table and a
 `LayerRelease` proc. In the table, `recv` and `send` are non-raising
-`{.nimcall, passive.}` procs that return a byte count or a negative code,
+`{.nimcall, passive.}` procs over an `openArray[byte]` that return a byte
+count or a negative code,
 `shutdownWrite` ends the sending side and `interrupt` wakes parked operations.
 `releaseDescriptor(c)` hands the descriptor to the layer and `install` puts
 the layer in place; from then on `fill`, `read`, `write` and `flush` go
@@ -37,10 +38,10 @@ socket down when cancelled. A layer that counts the bytes it reads keeps a
 `countedRecv` over `fdSendInline`, and the other two call `fdShutdown`:
 
 ```nim
-proc countedRecv(ctx: pointer; buf: pointer; count: int; until: Deadline;
+proc countedRecv(ctx: pointer; buf: var openArray[byte]; until: Deadline;
                  tok: nil CancelToken): int {.nimcall, passive.} =
   let s = cast[CountedPtr](ctx)
-  fdRecvInline(s.fd, 0, buf, count, until, result, nil, tok)
+  fdRecvInline(s.fd, 0, dataPtr(buf), buf.len, until, result, nil, tok)
   if result > 0: s.received += result
 
 proc countedRelease(ctx: pointer) {.nimcall.} =
@@ -62,7 +63,7 @@ proc count*(c: var Conn) =
 below the layer, and that there is no layer. `takeLayer` hands the current
 layer to a new one, which reads and writes through it and calls its release
 proc from its own; zal-tls's `trySecure` runs TLS inside another layer this
-way. The release is a proc because Nimony 4ba90a78 does not run a derived
+way. The release is a proc because Nimony 3cc83e2f still does not run a derived
 object's destructor through a base `ref`, and `recv` and `send` return codes
 because the compiler rejects a raising passive proc-typed value
 (`tests/known/c25`). `layerOps(c) == unsafeAddr countedOps` recognises the
