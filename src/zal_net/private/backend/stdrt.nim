@@ -175,31 +175,6 @@ proc beRun*() =
   closeWakePool()
   atomicStore(gFinished, 1, moRelease)
 
-
-
-proc beWakeAcceptors*(fd: cint) =
-  ## The single accept loop polls the listener; the wake connection made by
-  ## `stopAccepting` or `closeListener` makes that poll fire. The listener
-  ## is not shut down: that would discard the wake connection, and the
-  ## epoll fallback does not complete a read poll on the hang-up that
-  ## remains. Nothing to acknowledge (`beForgetAcks` is 0).
-  discard fd
-
-proc beForgetAcks*(): int {.inline.} = 0
-
-proc beInterruptFd*(fd: cint): bool =
-  ## Not on std: std/ioring cannot reach polls pending on other workers.
-  discard fd
-  result = false
-
-proc beNudgeFd*(fd: cint): bool =
-  ## Not on std (as `beInterruptFd`).
-  discard fd
-  result = false
-
-proc beNeedsPoke*(): bool {.inline.} = true
-  ## A poll armed on the listener completes only when it becomes readable.
-
 proc runtimeWorkers*(): int = poolWorkers()
   ## Pool workers. A service starts one accept loop per worker; which
   ## worker runs each one is the pool's choice.

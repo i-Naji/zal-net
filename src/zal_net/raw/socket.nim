@@ -1,4 +1,4 @@
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 ## Socket options, non-blocking helpers, listening (dual-stack, tuned), the
 ## listener registry shut down on SIGTERM/SIGINT, and non-blocking connect.
 
@@ -148,7 +148,7 @@ else:
     discard raiseSignal(sig)
 
 proc installStopHandlers*() =
-  ## Idempotent; `initLoop` calls it. Windows: console control events.
+  ## Idempotent; opening a listener calls it. Windows: console control events.
   var expected = 0
   if not atomicCompareExchange(gStopInstalled, expected, 1): return
   when defined(windows):
@@ -448,17 +448,16 @@ proc pokeListener(fd: cint): cint =
 proc stopAccepting*() =
   ## Stop every accept loop on the registered listeners: `acceptNow`
   ## returns AcceptClosed from now on, and parked accept loops are woken to
-  ## see it. On the loops backend the listeners are also shut down (Linux
-  ## then refuses new connections). The descriptors stay open until the
-  ## process exits, so no loop's registration goes stale. It may block the
-  ## caller for up to 100 ms per listener while the wake connection
-  ## completes.
+  ## see it by a wake connection. The listeners are not shut down: that
+  ## would discard the wake connection, and the epoll fallback does not
+  ## complete a read poll on the hang-up that remains. The descriptors stay
+  ## open until the process exits, so no loop's registration goes stale. It
+  ## may block the caller for up to 100 ms per listener while the wake
+  ## connection completes.
   markAcceptStopped()
   for i in 0 ..< MaxListeners:
     let fd = listenerFd(i)
-    if fd >= 0:
-      discard pokeListener(fd)
-      beWakeAcceptors(fd)
+    if fd >= 0: discard pokeListener(fd)
 
 proc closeListener*(fd: cint; acceptors = 1;
                     deadline = afterMs(5000)): WaitResult {.passive.} =
@@ -471,10 +470,8 @@ proc closeListener*(fd: cint; acceptors = 1;
   ## and stopped.
   let slot = listenerSlot(fd)
   if slot < 0: return wrClosed
-  beginClose(slot, acceptors + beForgetAcks())
-  var poke: cint = -1
-  if beNeedsPoke(): poke = pokeListener(fd)
-  beWakeAcceptors(fd)
+  beginClose(slot, acceptors)
+  let poke = pokeListener(fd)
   result = wrReady
   while closeOwed(slot) > 0:
     if expired(deadline):

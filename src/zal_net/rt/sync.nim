@@ -1,4 +1,4 @@
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 ## In-memory waits: Notify (permits), Event (manual reset), Oneshot (one
 ## result from any thread) and Chan (bounded, fixed-size elements, many
 ## producers and consumers). Notifying, setting, fulfilling, sending and

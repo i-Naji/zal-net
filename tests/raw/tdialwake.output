@@ -1,1 +1,1 @@
-PASS a dial woken early keeps waiting (timed out)
+PASS a pending dial keeps waiting (timed out)

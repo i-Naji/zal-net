@@ -1,4 +1,4 @@
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 ## Sharded counters: one cache-line-padded slot per loop (or pool worker)
 ## plus one shared by every other thread, so counting on a hot path touches
 ## only the calling thread's line. Reads sum the slots; `takeDelta` reports

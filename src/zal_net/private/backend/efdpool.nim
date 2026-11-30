@@ -1,4 +1,4 @@
-## Wake descriptors for the std backend's wait nodes: an eventfd on Linux,
+## Wake descriptors for the runtime's wait nodes: an eventfd on Linux,
 ## an os wake pair elsewhere (a pipe, or a loopback socket on Windows). A waiter parks on the read side with
 ## `submitPollAdd`, so whoever claims it wakes the waiter's own lane at once;
 ## std/threadpool itself wakes nobody when work is submitted. Leases are

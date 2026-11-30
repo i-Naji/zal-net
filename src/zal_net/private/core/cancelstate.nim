@@ -1,4 +1,4 @@
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 ## Cancel tokens. Cancelling one wakes every wait hooked to it with
 ## `wrCancelled`, shuts down every socket adopted by it, and cancels its
 ## children. `cancel` is idempotent and callable from any thread.

@@ -1,11 +1,10 @@
-## Readiness-only cancellation shared by both backends. The standard backend
-## cannot cancel another lane's poll, so token-aware waits use bounded poll
-## deadlines. Each poll completes before its frame/storage can be released.
+## Readiness-only cancellation. The runtime cannot cancel another lane's
+## poll, so token-aware waits use bounded poll deadlines. Each poll completes before its frame/storage can be released.
 ## No socket is shut down: cancelling one wait preserves the owner's usability.
 import zal_net/rt, zal_net/rt/cancel
 import zal_net/errors
 import zal_net/raw/io
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 import zal_net/private/core/parked
 
 const CancelPollMs* = 10

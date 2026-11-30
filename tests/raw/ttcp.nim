@@ -162,7 +162,7 @@ proc main() {.passive.} =
   echo "PASS an IPv4-mapped address reaches the IPv4 listener"
 
   # Interrupting a socket wakes a reader parked on it, on this loop or
-  # another. Windows' std backend cannot (see the manual, chapter 7).
+  # another. Windows cannot (see the manual, chapter 7).
   when not defined(windows):
     var il = listenTcp(0, "127.0.0.1")
     var c1 = connect(initSocketAddress(loopback4(), il.port))

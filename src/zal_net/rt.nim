@@ -8,7 +8,7 @@ import zal_net/private/sys/env
 import zal_net/private/sys/oom
 export time, env, oom
 
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 # Explicit low-level operations; scheduling internals stay private.
 export closeFd, closeFdRaw, runtimeWorkers
 
@@ -119,14 +119,6 @@ proc ioDeadline*(activity: nil ptr int64; timeoutMs: int): Deadline =
   if activity == nil: return afterMs(timeoutMs)
   result = Deadline(atomicLoad(activity[], moRelaxed) + int64(timeoutMs) * 1_000_000)
 
-proc interruptFd*(fd: cint): bool =
-  ## Descriptor-wide cancellation is unavailable; use owner/token cancellation.
-  result = beInterruptFd(fd)
-
-proc nudgeFd*(fd: cint): bool =
-  ## Descriptor-wide wakeups are unavailable on the standard runtime.
-  result = beNudgeFd(fd)
-
 template parkPoll*(fd: cint; events: IoEvents; deadline: Deadline; res: var int) =
   ## Suspend until `fd` is ready for `events` (one direction), against a
   ## fixed deadline that progress does not extend. `res` > 0 on readiness,
@@ -171,7 +163,8 @@ var readyIoBytes {.threadvar.}: int
 var readyIoCalls {.threadvar.}: int
 
 proc exhaustedIoBudget(work: int): bool {.inline.} =
-  # Thread-local: custom-loop tasks share a budget; std workers never race on it.
+  # Thread-local: the tasks a worker runs share one budget, and workers
+  # never race on it.
   readyIoBytes += min(max(work, 0), ReadyIoBytes)
   inc readyIoCalls
   result = readyIoBytes >= ReadyIoBytes or readyIoCalls >= ReadyIoCalls

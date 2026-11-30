@@ -8,8 +8,8 @@ export Deadline, IoEvents, CancelToken
 
 template parkIo*(fd: cint; events: IoEvents; deadline: Deadline;
                  outcome: var int; tok: nil CancelToken = nil) =
-  ## Flat in the enclosing passive frame. Both backends use bounded poll
-  ## deadlines for cancellation: about 10 ms plus scheduling delay. The last
+  ## Flat in the enclosing passive frame. Cancellation is noticed through
+  ## bounded poll deadlines: about 10 ms plus scheduling delay. The last
   ## poll completes before the retained token is released. Nil keeps the
   ## ordinary readiness wait. Only one wait per descriptor/direction/loop.
   ## Positive readiness is a hint: retry the syscall and park again after

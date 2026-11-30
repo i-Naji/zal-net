@@ -300,7 +300,7 @@ proc closeRelay*(r: Relay) =
   if r.up >= 0: closeFd(r.up)
   freeRelay(r)
 
-const FailPollMs = 200   ## Windows, std backend: how often a parked pump looks for a failure
+const FailPollMs = 200   ## Windows: how often a parked pump looks for a failure
 const ErrorProbeMs = 10  ## Linux epoll: first look for a socket error, doubling to a second
 
 proc peekInput(fd: cint): int =
@@ -340,9 +340,9 @@ template relayReady(r: Relay; fd: cint; events: IoEvents; res: var int) =
 
 template relayPark(r: Relay; fd: cint; events: IoEvents; res: var int) =
   ## A pump's park (`parkReady` on the connection's idle stamp). On Windows
-  ## with the std backend nothing wakes a parked task when the other
-  ## direction fails (no shutdown hook there, no abort, and a FIN is not
-  ## allowed): the park looks at `r.failed` every `FailPollMs` instead.
+  ## nothing wakes a parked task when the other direction fails (no abort,
+  ## and a FIN is not allowed): the park looks at `r.failed` every
+  ## `FailPollMs` instead.
   when defined(windows):
     block:
       while true:
@@ -404,11 +404,10 @@ proc failStreams(r: Relay; d: DirectionPtr; reason: EndReason) =
   ## (it stops here too): both sockets reset, and nothing else goes out (no
   ## FIN, no closing record). The other pump wakes: where the system can
   ## (Linux, macOS) the sockets are reset now, which wakes a pump parked
-  ## either way; elsewhere a shutdown of the reading side wakes one parked
-  ## on a read (Windows, loops backend: through the shutdown hook; std: the
-  ## park looks for the failure, `relayPark`), and one parked on a write
-  ## wakes on its peer's error, `relayPark`'s look or its idle timeout. Its
-  ## end of stream then counts as this failure.
+  ## either way; elsewhere (Windows) the reading side is shut down, a pump
+  ## parked on a read sees the failure when `relayPark` looks for it, and
+  ## one parked on a write wakes on its peer's error, `relayPark`'s look or
+  ## its idle timeout. Its end of stream then counts as this failure.
   var was = false
   if not atomicCompareExchange(r.failed, was, true, moAcquireRelease, moAcquire): return
   r.endReason = reason  # only the failure-claim winner writes this field

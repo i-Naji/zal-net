@@ -1,6 +1,6 @@
 {.feature: "assumeSync".}
 # Shared state uses pool/lifecycle locks, atomics and publication barriers.
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 ## Asynchronous logging that never blocks a loop. Each loop (or pool worker)
 ## appends fixed-size records to its own ring; other threads share one ring.
 ## A logger thread formats them and writes each batch with one write(2).

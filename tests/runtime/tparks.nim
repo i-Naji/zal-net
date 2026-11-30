@@ -1,7 +1,6 @@
 {.feature: "assumeSync".}
-## Spawning, readiness parks, deadlines, sleeps and yields on one loop;
-## interruptFd ends a read parked on a pipe on another loop (loops backend).
-import std/[assertions, atomics, ticketlocks]
+## Spawning, readiness parks, deadlines, sleeps and yields on one loop.
+import std/[assertions, ticketlocks]
 import zal_net/rt/sync
 import std/syncio
 import zal_net/rt
@@ -29,25 +28,6 @@ proc lateWriter(fd: cint) {.passive.} =
   sleepMs(20)
   var b = 7'u8
   assert writeAll(fd, addr b, 1)
-
-var gInterrupted: int   # result; completion is published independently
-var readDone: Event
-
-proc parkedRead(fd: cint) {.passive.} =
-  var b = 0'u8
-  atomicStore(gInterrupted, 1, moRelease)
-  var res = 0
-  let deadline = afterMs(5000)
-  while true:
-    let n = readSome(fd, addr b, 1)
-    if n != IoAgain:
-      atomicStore(gInterrupted, n, moRelease)
-      break
-    parkPoll(fd, {evRead}, deadline, res)
-    if res <= 0:
-      atomicStore(gInterrupted, res, moRelease)
-      break
-  setEvent(addr readDone)
 
 proc main() {.passive.} =
   var sv = default(array[2, cint])
@@ -87,38 +67,6 @@ proc main() {.passive.} =
   assert positions[1] < positions[11] and positions[2] < positions[12]
   echo "PASS yield order"
 
-  # interruptFd: a read parked on a pipe (a socket pair on Windows, where
-  # only sockets can be polled) on another loop ends with ECancelled.
-  var p: cint = -1
-  var pw: cint = -1
-  when defined(windows):
-    var pv = default(array[2, cint])
-    assert sockPair(addr pv[0]) == 0
-    p = pv[0]
-    pw = pv[1]
-  else:
-    assert wakePair(p, pw)
-  spawnTask parkedRead(p)
-  var spun = 0
-  while atomicLoad(gInterrupted, moAcquire) != 1 and spun < 1000:
-    sleepMs(1)
-    spun = spun + 1
-  sleepMs(20)
-  if interruptFd(p):
-    let t3 = monoNow()
-    spun = 0
-    while not isSet(addr readDone) and spun < 2000:
-      sleepMs(1)
-      spun = spun + 1
-    assert atomicLoad(gInterrupted, moAcquire) == ECancelled
-    echo "PASS interruptFd ended a parked pipe read (", (int64(monoNow()) - int64(t3)) div 1000, " us)"
-  else:
-    echo "SKIP interruptFd: not on the std backend"
-    wakeSignal(pw)                          # let the reader finish
-  assert wait(addr readDone, afterMs(2000)) == wrReady,
-    "drain the reader before closing its descriptor"
-  closeFd(p)
-  if pw != p: closeFd(pw)
   closeFd(sv[0])
   closeFd(sv[1])
 

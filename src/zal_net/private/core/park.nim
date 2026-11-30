@@ -1,4 +1,4 @@
-import zal_net/private/runtime
+import zal_net/private/backend/stdrt
 ## `parkOn`: the one implementation of the wait protocol's publish, arm,
 ## suspend and settle steps (see core/waitq.nim). Every in-memory wait is
 ## built on it.

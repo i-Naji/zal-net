@@ -181,10 +181,6 @@ proc openTun*(name = ""; tap = false; timeoutMs = 0): TunDevice =
   else:
     result.error = "no TUN devices on this system"
 
-proc interrupt*(t: TunDevice): bool =
-  ## Descriptor-wide wakeup is unavailable; use token-aware I/O cancellation.
-  result = interruptFd(t.fd)
-
 proc close*(t: var TunDevice) =
   when defined(windows):
     let h = t.wintun
