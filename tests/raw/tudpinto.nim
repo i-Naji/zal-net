@@ -13,14 +13,14 @@ proc main() {.passive.} =
   raw.family = -1
   raw.error = "preserved"
   assert bindUdpInto(addr raw, 0, "127.0.0.1\0suffix") == InvalidInput
-  assert not raw.ok and raw.timeoutMs == 73 and raw.family == -1 and raw.error == "preserved"
+  assert not raw.isOpen and raw.timeoutMs == 73 and raw.family == -1 and raw.error == "preserved"
   let stopped = newCancelToken()
   cancel(stopped)
   assert connectUdpInto(addr raw, "127.0.0.1", 1234, tok=stopped) == ECancelled
   assert connectUdpInto(addr raw, "127.0.0.1", 1234, deadline=afterMs(0)) == IoTimedOut
   assert connectUdpInto(addr raw, "bad\0host", 1234) == InvalidInput
   assert connectUdpInto(addr raw, default(SocketAddress)) == InvalidInput
-  assert not raw.ok and raw.timeoutMs == 73 and raw.error == "preserved"
+  assert not raw.isOpen and raw.timeoutMs == 73 and raw.error == "preserved"
   release(stopped)
   assert bindUdpInto(addr raw, 0, "127.0.0.1", timeoutMs=0) == 0
   let fd = nativeHandle(raw)
@@ -30,22 +30,22 @@ proc main() {.passive.} =
   assert bindUdpInto(addr raw) == ResourceBusy
   assert nativeHandle(raw) == fd and raw.timeoutMs == 0
   var adoptedRaw = openUdp(timeoutMs=81)
-  assert adoptedRaw.ok
+  assert adoptedRaw.isOpen
   let socketFamily = adoptedRaw.family
   var detached = takeNativeHandle(addr adoptedRaw)
-  assert not adoptedRaw.ok and detached >= 0
+  assert not adoptedRaw.isOpen and detached >= 0
   assert not adoptUdp(addr raw, detached, socketFamily) and detached >= 0
   assert not adoptUdp(addr adoptedRaw, detached, -1) and detached >= 0
   assert adoptUdp(addr adoptedRaw, detached, socketFamily, timeoutMs=92)
-  assert detached == -1 and adoptedRaw.ok and adoptedRaw.timeoutMs == 92
+  assert detached == -1 and adoptedRaw.isOpen and adoptedRaw.timeoutMs == 92
   close(adoptedRaw)
   var conflict = default(UdpSocket)
   conflict.error = "bind failure"
   assert bindUdpInto(addr conflict, target.port, "127.0.0.1") < 0
-  assert not conflict.ok and conflict.error == "bind failure"
+  assert not conflict.isOpen and conflict.error == "bind failure"
 
   var sender = openUdp(timeoutMs=0)
-  assert sender.ok
+  assert sender.isOpen
   var outgoing = default(MmsgBatch)
   var incoming = default(MmsgBatch)
   assert initBatch(outgoing, 4) and initBatch(incoming, 4)

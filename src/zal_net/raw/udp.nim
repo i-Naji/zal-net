@@ -47,7 +47,7 @@ type
 
 proc fd(u: UdpSocket): cint {.inline.} = handle(u.socket)
 
-proc ok*(u: UdpSocket): bool {.inline.} = u.fd >= 0
+proc isOpen*(u: UdpSocket): bool {.inline.} = u.fd >= 0
 proc nativeHandle*(u: UdpSocket): cint {.inline.} = u.fd
 proc localAddress*(u: UdpSocket): SocketAddress = fdLocal(u.fd)
 proc remoteAddress*(u: UdpSocket): SocketAddress = fdRemote(u.fd)
@@ -56,7 +56,7 @@ proc adoptUdp*(owner: UdpSocketPtr; descriptor: var cint; family: cint;
                timeoutMs = DefaultTimeoutMs): bool =
   ## Adopt a nonblocking datagram socket of this family, with no pending work.
   ## Caller verifies those native properties. Failure preserves both owners.
-  if owner[].ok or descriptor < 0 or (family != AF_INET and family != AF_INET6): return false
+  if owner[].isOpen or descriptor < 0 or (family != AF_INET and family != AF_INET6): return false
   owner.socket = ownedSocket(descriptor)
   owner.family = family
   owner.timeoutMs = timeoutMs
@@ -76,7 +76,7 @@ proc takeUdp*(owner: UdpSocketPtr): UdpSocket =
 proc bindUdpInto*(owner: UdpSocketPtr; port: uint16 = 0; host = "";
                   timeoutMs = DefaultTimeoutMs; reusePort = false): int =
   ## Exact bind result. Failure preserves every output-owner field.
-  if owner[].ok: return ResourceBusy
+  if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
   let opened = tryListenUdp(port, host, reusePort)
   if not opened.ok: return opened.code
@@ -94,7 +94,7 @@ proc bindUdpInto*(owner: UdpSocketPtr; port: uint16 = 0; host = "";
 
 proc openUdpInto*(owner: UdpSocketPtr; timeoutMs = DefaultTimeoutMs): int =
   ## Unbound dual stack with IPv4 fallback. Failure preserves the output owner.
-  if owner[].ok: return ResourceBusy
+  if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
   var family: cint = 0
   var code = 0
@@ -111,7 +111,7 @@ proc connectUdpInto*(owner: UdpSocketPtr; remote: SocketAddress;
                      tok: nil CancelToken = nil): int =
   ## Synchronous UDP association, not a reachability/handshake test. Failure
   ## closes the temporary socket and preserves the output owner.
-  if owner[].ok: return ResourceBusy
+  if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
   if cancelled(tok): return ECancelled
   if expired(deadline): return IoTimedOut
@@ -136,7 +136,7 @@ proc connectUdpInto*(owner: UdpSocketPtr; host: string; port: uint16;
                      tok: nil CancelToken = nil): int {.passive.} =
   ## Resolve off-loop, then try addresses under one deadline/token. Failure
   ## preserves the output; a successful UDP association does not probe its peer.
-  if owner[].ok: return ResourceBusy
+  if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
   retain(tok)
   defer: release(tok)

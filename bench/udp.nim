@@ -39,7 +39,7 @@ proc checkPacket(buffer: openArray[byte]; sequence: int) =
 proc openSocket(): Socket {.raises.} =
   when defined(benchBatch):
     result = bindUdp(0, "127.0.0.1", timeoutMs = 0)
-    if not result.ok: raise IOError
+    if not result.isOpen: raise IOError
   else:
     result = openUdp(0, "127.0.0.1")
 

@@ -48,7 +48,7 @@
 import std/syncio
 import std/atomics
 import std/locks
-when defined(nnTraceRelay): import std/syncio
+when defined(zalTraceRelay): import std/syncio
 import zal_net/rt
 import zal_net/raw/io
 import zal_net/buffers

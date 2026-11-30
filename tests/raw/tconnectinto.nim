@@ -10,7 +10,7 @@ import zal_net/private/os
 proc main() {.passive.} =
   let tokenBaseline = liveCancelTokens()
   var listener = listenTcp(0, "127.0.0.1")
-  assert listener.ok, "TCP listener setup"
+  assert listener.isOpen, "TCP listener setup"
   let destination = initSocketAddress(loopback4(), listener.port)
   var raw = default(TcpStream)
   raw.timeoutMs = 73
@@ -38,7 +38,7 @@ proc main() {.passive.} =
   # A bound, never-listening socket times out on Darwin. Close an actual
   # listener instead; these local sequential checks use its former port.
   var refusedListener = listenTcp(0, "127.0.0.1")
-  assert refusedListener.ok, "refusal fixture listener"
+  assert refusedListener.isOpen, "refusal fixture listener"
   let refusedPort = refusedListener.port
   closeNow(refusedListener)
   let refused = initSocketAddress(loopback4(), refusedPort)
@@ -79,7 +79,7 @@ proc main() {.passive.} =
   else:
     let path = "/tmp/nn-connect-" & $getPid() & ".sock"
   var localListener = listenUnix(path)
-  assert localListener.ok, "Unix listener setup"
+  assert localListener.isOpen, "Unix listener setup"
   let listenerFd = nativeHandle(localListener)
   assert listenUnixInto(addr localListener, path) == ResourceBusy
   assert nativeHandle(localListener) == listenerFd and localListener.path == path

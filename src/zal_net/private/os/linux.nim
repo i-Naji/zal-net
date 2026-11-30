@@ -4,7 +4,7 @@ import std/syncio
 import zal_net/private/os/common
 export common
 
-{.compile: "../sys/nn_linux.c".}       # fallbacks for old kernels (NN_LINUX_COMPAT=1 forces them)
+{.compile: "../sys/nn_linux.c".}       # fallbacks for old kernels (ZAL_LINUX_COMPAT=1 forces them)
 
 const
   EAgain* = 11

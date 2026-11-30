@@ -7,7 +7,7 @@
 import zal_net/errors
 export IoAgain, AcceptAgain, AcceptBusy, AcceptClosed
 import std/atomics
-when defined(nnTraceRelay):
+when defined(zalTraceRelay):
   import std/syncio
 import zal_net/rt
 import zal_net/private/os
@@ -244,7 +244,7 @@ proc connectError(fd: cint): int =
   var elen = cuint(sizeof(err))
   if sockGetsockopt(fd, SOL_SOCKET, SO_ERROR, addr err, addr elen) != 0:
     return -lastErr()
-  when defined(nnTraceRelay):
+  when defined(zalTraceRelay):
     if err != 0:
       stderr.writeLine("connect failed fd " & $fd & " socket error " & $err)
   result = -int(err)

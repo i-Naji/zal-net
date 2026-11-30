@@ -15,10 +15,10 @@ proc main() {.passive.} =
   var raw = default(TcpListener)
   raw.error = "unchanged"
   assert listenInto(addr raw, 0, "127.0.0.1", backlog=0) == InvalidInput
-  assert not raw.ok and raw.error == "unchanged"
+  assert not raw.isOpen and raw.error == "unchanged"
   assert listenInto(addr raw, 0, "127.0.0.1\0suffix") == InvalidInput
   assert listenInto(addr raw, 0, "127.0.0.1") == 0
-  assert raw.ok and raw.error == ""
+  assert raw.isOpen and raw.error == ""
   let fd = nativeHandle(raw)
   assert listenInto(addr raw, 0) == ResourceBusy and nativeHandle(raw) == fd
   # Capacity rejection releases the unpublished descriptor and preserves output.
@@ -28,10 +28,10 @@ proc main() {.passive.} =
   var full = default(TcpListener)
   full.error = "capacity rejection"
   assert listenInto(addr full, 0, "127.0.0.1") == QueueFull
-  assert not full.ok and full.error == "capacity rejection"
+  assert not full.isOpen and full.error == "capacity rejection"
   for i in 0..<slots.len: closeNow(slots[i])
   assert listenInto(addr full, raw.port, "127.0.0.1") < 0
-  assert not full.ok and full.error == "capacity rejection"
+  assert not full.isOpen and full.error == "capacity rejection"
   var output = default(TcpStream)
   output.timeoutMs = 37
   let cancelledToken = newCancelToken()
@@ -44,7 +44,7 @@ proc main() {.passive.} =
   retain(token) # the queued canceller owns this reference through publication
   assert trySpawnTask(cancelLater(token))
   assert acceptInto(addr output, addr raw, tok=token) == ECancelled
-  assert raw.ok and not output.isOpen
+  assert raw.isOpen and not output.isOpen
   var client = connect("127.0.0.1", raw.port, deadline=afterMs(2000))
   assert client.isOpen
   assert acceptInto(addr output, addr raw, streamTimeoutMs=71, deadline=afterMs(2000)) == 0

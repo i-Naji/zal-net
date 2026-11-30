@@ -16,7 +16,7 @@ proc main() {.passive.} =
   var info = default(DatagramInfo)
 
   var r = bindUdp(0, "127.0.0.1", timeoutMs = 2000)
-  assert r.ok and enableInfo(r)
+  assert r.isOpen and enableInfo(r)
   var s = openUdp()
   assert sendTo(s, msg, localAddress(r)) == 4
   assert recvFrom(r, buf, info) == 4
@@ -44,7 +44,7 @@ proc main() {.passive.} =
   var group = default(IpAddress)
   assert parseIp("239.255.42.99", group)
   var m = bindUdp(0, "0.0.0.0", timeoutMs = 1500)
-  assert m.ok and enableInfo(m)
+  assert m.isOpen and enableInfo(m)
   if not joinGroup(m, group, multicastInterface):
     echo "SKIP no multicast-capable interface here"
     quit 0

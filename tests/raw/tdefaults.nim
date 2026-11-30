@@ -15,7 +15,7 @@ proc checkDefaults() {.passive.} =
   var tl = default(TcpListener)
   var ul = default(UnixListener)
   assert not tcp.isOpen and not unix.isOpen
-  assert not udp.ok and not ud.ok and not ip.ok and not tun.ok
+  assert not udp.isOpen and not ud.isOpen and not ip.isOpen and not tun.isOpen
   close(addr tcp)
   close(addr unix)
   close(udp)

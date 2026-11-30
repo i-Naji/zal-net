@@ -2,7 +2,7 @@
 import std/[assertions, syncio]
 import zal_net/raw
 
-when defined(linux) and defined(nnStreamFaultTest):
+when defined(linux) and defined(zalStreamFaultTest):
   proc rejectOutput() {.importc: "nn_test_reject_splice_output".}
   proc pending(): cint {.importc: "nn_test_splice_rejection_pending".}
   const Total = 16384
@@ -21,7 +21,7 @@ when defined(linux) and defined(nnStreamFaultTest):
     setEvent(addr state.done)
   proc main() {.passive.} =
     var listener = listenTcp(0, "127.0.0.1")
-    assert listener.ok
+    assert listener.isOpen
     var input = connect("127.0.0.1", listener.port)
     var source = accept(listener)
     var destination = connect("127.0.0.1", listener.port)
@@ -47,4 +47,4 @@ when defined(linux) and defined(nnStreamFaultTest):
     echo "PASS rejected splice output preserves buffered pipe bytes and EOF"
   assert runMain(main())
 else:
-  echo "SKIP deterministic splice-output fault requires Linux -d:nnStreamFaultTest"
+  echo "SKIP deterministic splice-output fault requires Linux -d:zalStreamFaultTest"

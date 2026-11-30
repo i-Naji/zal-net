@@ -58,3 +58,5 @@
 - `u64be`, `putU64be`, `beU64` and `putBeU64` are one load or store and a byte swap (`std/endians`).
 - Removed `interruptFd` and `nudgeFd` (`rt`) and `interrupt` on a TUN device: none of them could wake anything.
 - Removed the unused `SIGPIPE` and `SIG_IGN` constants from `net/sockaddr`.
+- The raw open checks are `isOpen`, as on `Conn` and `UdpSocket`: `TcpListener`, `UnixListener`, `UnixDatagram`, raw `UdpSocket`, `IpSocket` and `TunDevice` no longer have `ok`.
+- The environment variables are `ZAL_BLOCKING_THREADS` and `ZAL_LINUX_COMPAT`, and the defines `zalTraceRelay`, `zalRelayCompact`, `zalCancelRaceProbe`, `zalRelayFaultTest` and `zalStreamFaultTest` (they started with `NN_` and `nn`).

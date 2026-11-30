@@ -4,7 +4,7 @@
    A kernel before 4.18 does not refuse a UDP_SEGMENT control message: it
    skips it and sends one oversized datagram. So GSO is probed once, with
    getsockopt (ENOPROTOOPT before 4.18), not inferred from a failed send.
-   NN_LINUX_COMPAT=1 turns both off. */
+   ZAL_LINUX_COMPAT=1 turns both off. */
 #include <stdint.h>
 #include <errno.h>
 #include <string.h>

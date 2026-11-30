@@ -34,7 +34,7 @@ type
     child, sibling: nil ptr CancelObj   # children, guarded by this token's lock
   CancelToken* = ptr CancelObj
 
-when defined(nnCancelRaceProbe):
+when defined(zalCancelRaceProbe):
   var onFinalChildRelease*: nil proc (parent: CancelToken) {.nimcall.}
     ## Test-only interleaving at the final child release. The fixed path has
     ## already removed the child under its parent's lock at this point.
@@ -88,7 +88,7 @@ proc release*(t: nil CancelToken) =
     if last: detachChildLocked(parent, t)
     release(parent.lock)
     if not last: return
-    when defined(nnCancelRaceProbe):
+    when defined(zalCancelRaceProbe):
       let probe = onFinalChildRelease
       if probe != nil: probe(parent)
     release(parent)

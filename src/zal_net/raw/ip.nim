@@ -57,7 +57,7 @@ const
 
 proc fd(s: IpSocket): cint {.inline.} = handle(s.socket)
 
-proc ok*(s: IpSocket): bool {.inline.} = s.fd >= 0
+proc isOpen*(s: IpSocket): bool {.inline.} = s.fd >= 0
 proc nativeHandle*(s: IpSocket): cint {.inline.} = s.fd
 
 proc openIp*(proto: IpProtocol; v6 = false; datagram = false; timeoutMs = 60_000): IpSocket =

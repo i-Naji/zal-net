@@ -178,7 +178,7 @@ proc blockingMain(arg: nil pointer) {.nimcall.} =
 
 proc initBlockingPool*(threads = 0; maxQueued = 4096) =
   {.cast(assumeSync).}:
-    ## Start the pool: `threads`, else NN_BLOCKING_THREADS, else 4. Called
+    ## Start the pool: `threads`, else ZAL_BLOCKING_THREADS, else 4. Called
     ## on first use; idempotent.
     if atomicLoad(gPoolState, moAcquire) >= 2: return
     var expected = 0
@@ -187,7 +187,7 @@ proc initBlockingPool*(threads = 0; maxQueued = 4096) =
       return
     gMaxQueued = maxQueued
     var n = threads
-    if n <= 0: n = workersFromEnv("NN_BLOCKING_THREADS")
+    if n <= 0: n = workersFromEnv("ZAL_BLOCKING_THREADS")
     if n <= 0: n = 4
     n = min(n, gWorkers.len)
     var i = 0

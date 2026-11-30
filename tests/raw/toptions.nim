@@ -17,7 +17,7 @@ proc main() {.passive.} =
   let msg = [byte 1, 2, 3, 4]
 
   var r = bindUdp(0, "127.0.0.1", timeoutMs = 2000)
-  assert r.ok and enableInfo(r)
+  assert r.isOpen and enableInfo(r)
   # 128 KiB: stock Linux caps a request at twice net.core.rmem_max and
   # wmem_max (212992 today, 131071 on old kernels).
   assert setRecvBuffer(r, 128 shl 10) and recvBuffer(r) >= 128 shl 10
@@ -33,21 +33,21 @@ proc main() {.passive.} =
   # reusePort: two sockets on one port; without it, refused. Windows has
   # no such option: there a second bind is always refused.
   let port = port(localAddress(r))
-  assert not bindUdp(port, "127.0.0.1").ok
+  assert not bindUdp(port, "127.0.0.1").isOpen
   var l1 = listenTcp(0, "127.0.0.1", reusePort = true)
-  assert l1.ok
+  assert l1.isOpen
   when defined(windows):
-    assert not listenTcp(port(l1), "127.0.0.1", reusePort = true).ok
+    assert not listenTcp(port(l1), "127.0.0.1", reusePort = true).isOpen
     echo "PASS a second bind to a port is refused (no reusePort on Windows)"
   else:
     var a = bindUdp(0, "127.0.0.1", reusePort = true)
-    assert a.ok
+    assert a.isOpen
     var b = bindUdp(port(localAddress(a)), "127.0.0.1", reusePort = true)
-    assert b.ok
+    assert b.isOpen
     close(a)
     close(b)
     var l2 = listenTcp(port(l1), "127.0.0.1", reusePort = true)
-    assert l2.ok
+    assert l2.isOpen
     closeNow(l2)
     echo "PASS reusePort: UDP sockets and TCP listeners share a port"
 

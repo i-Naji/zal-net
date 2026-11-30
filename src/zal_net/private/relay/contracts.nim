@@ -2,7 +2,7 @@
 const
   MaxRecord* = 65535                     ## the largest record payload a framer may declare
   HeadRoom* = 128                        ## room before the first record in every direction
-  Batch* = when defined(nnRelayCompact): 2 else: 4
+  Batch* = when defined(zalRelayCompact): 2 else: 4
     ## Maximum records per read/write system call.
     ## Each direction reserves storage for Batch records.
   BufCap* = HeadRoom + Batch * (18 + MaxRecord + 16)

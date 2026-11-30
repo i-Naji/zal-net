@@ -61,7 +61,7 @@ proc main() {.passive.} =
     if not gsoSupported():
       var run = default(array[300, byte])
       assert sendGso(tx, addr run[0], culong(300), 100.cint, addr dest.ss, dest.len) < 0
-      echo "SKIP GSO: not on this kernel (before 4.18, or NN_LINUX_COMPAT=1); sendGso refuses"
+      echo "SKIP GSO: not on this kernel (before 4.18, or ZAL_LINUX_COMPAT=1); sendGso refuses"
     else:
       # One run of three 100-byte segments.
       var run = default(array[300, byte])

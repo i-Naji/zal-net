@@ -34,7 +34,7 @@ proc main() {.passive.} =
   assert legacy.calls == 0
   release(required)
   var listener = listenTcp(0, "127.0.0.1")
-  assert listener.ok
+  assert listener.isOpen
   var upstream = connect("127.0.0.1", listener.port)
   var source = accept(listener)
   var destination = connect("127.0.0.1", listener.port)

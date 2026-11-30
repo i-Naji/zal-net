@@ -8,7 +8,7 @@
      recvmmsg (2.6.33)          recvmsg in a loop
      sendmmsg (3.0)             sendmsg in a loop
 
-   epoll_create1 (2.6.27) is in nn_poll.c and nn_poller.c. NN_LINUX_COMPAT=1
+   epoll_create1 (2.6.27) is in nn_poll.c and nn_poller.c. ZAL_LINUX_COMPAT=1
    in the environment forces every fallback, so the test suite can run them
    on a new kernel. */
 #define _GNU_SOURCE

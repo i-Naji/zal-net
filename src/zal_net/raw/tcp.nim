@@ -94,7 +94,7 @@ proc takeNativeHandle*(s: TcpStreamPtr): cint =
 proc isOpen*(s: TcpStream): bool {.inline.} = s.fd >= 0
 proc nativeHandle*(s: TcpStream): cint {.inline.} = s.fd
 proc nativeHandle*(s: TcpStreamPtr): cint {.inline.} = s.fd
-proc ok*(l: TcpListener): bool {.inline.} = l.fd >= 0
+proc isOpen*(l: TcpListener): bool {.inline.} = l.fd >= 0
 proc nativeHandle*(l: TcpListener): cint {.inline.} = l.fd
 proc port*(l: TcpListener): uint16 {.inline.} = port(l.local)
 
@@ -345,7 +345,7 @@ proc listenInto*(owner: TcpListenerPtr; port: uint16; host = "";
                  backlog = 1024; noDelay = true; reusePort = false): int =
   ## Install one listener in a closed, address-stable owner. Failure preserves
   ## every owner field and returns the native or library error.
-  if owner[].ok: return ResourceBusy
+  if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
   let opened = tryListenTcp(port, backlog, host, noDelay, reusePort)
   if not opened.ok: return opened.code
@@ -386,7 +386,7 @@ proc acceptInto*(stream: TcpStreamPtr; listener: TcpListenerPtr;
   ## completion. Cancellation only ends this wait: the listener stays usable.
   ## Success transfers the accepted socket; failure preserves the output owner.
   if isOpen(stream[]): return ResourceBusy
-  if not listener[].ok: return ResourceClosed
+  if not listener[].isOpen: return ResourceClosed
   retain(tok)
   defer: release(tok)
   var fd = 0

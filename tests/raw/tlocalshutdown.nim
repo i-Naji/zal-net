@@ -9,7 +9,7 @@ import zal_net/raw/tcp
 
 proc main() {.passive.} =
   var l = listenTcp(0, "127.0.0.1")
-  if not l.ok: quit "FAIL listen"
+  if not l.isOpen: quit "FAIL listen"
   var c = connect("127.0.0.1", port(l))
   var s = accept(l)
   if not isOpen(c) or not isOpen(s): quit "FAIL connect"

@@ -80,10 +80,10 @@ template start*[A](group: Group; fn: GroupFn[A]; argument: A): TaskStartResult =
     outcome.code = placement(held)
     if outcome.code == 0:
       proc invoke(task: Task; context: nil pointer): int {.nimcall, passive.} =
-        let pointer = context
-        if pointer == nil: return InvalidInput
-        result = fn(token(task), payloadArgument[A](pointer))
-        freeShared(pointer)
+        let boxed = context
+        if boxed == nil: return InvalidInput
+        result = fn(token(task), payloadArgument[A](boxed))
+        freeShared(boxed)
       let payload = newPayload(argument)
       outcome = startPayload(held, invoke, payload)
     outcome

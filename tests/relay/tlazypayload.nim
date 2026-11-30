@@ -6,7 +6,7 @@ import zal_net/relay
 
 var endings: int
 proc ended(r: Relay) =
-  assert r.endReason == erEof or (defined(nnRelayFaultTest) and r.endReason == erError)
+  assert r.endReason == erEof or (defined(zalRelayFaultTest) and r.endReason == erError)
   discard atomicFetchAdd(endings, 1, moRelease)
 let hooks = RelayHooks(onEnd: ended)
 
@@ -76,7 +76,7 @@ proc main() {.passive.} =
   if fresh != nil:
     assert not hasPayload(addr fresh.a) and not hasPayload(addr fresh.b)
     assert livePayloadBuffers() == 0
-    when defined(nnRelayFaultTest):
+    when defined(zalRelayFaultTest):
       failNextPayloadAllocation()
       assert not ensurePayload(addr fresh.a) and not hasPayload(addr fresh.a)
       assert livePayloadBuffers() == 0

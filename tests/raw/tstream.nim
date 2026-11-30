@@ -165,7 +165,7 @@ proc quietProxy(s: TcpStreamPtr): int {.passive.} =
 proc main() {.passive.} =
   checkReadyFairness()
   var back = listenTcp(0, "127.0.0.1")
-  assert back.ok
+  assert back.isOpen
   gBackend = port(back)
   serve(back, echoBack)
   var front = listenTcp(0, "127.0.0.1")
@@ -186,7 +186,7 @@ proc main() {.passive.} =
 
   let upath = tmpDir() & "nn-tstream-" & $getPid() & ".sock"
   var ul = listenUnix(upath)
-  assert ul.ok
+  assert ul.isOpen
   serve(ul, proxyUnix)
   var uc = connectUnix(upath)
   assert uc.isOpen

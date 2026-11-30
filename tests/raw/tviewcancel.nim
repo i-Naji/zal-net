@@ -33,7 +33,7 @@ proc cancelSoon(tok: CancelToken; done: ptr Event) {.passive.} =
 proc main() {.passive.} =
   let baseline = liveCancelTokens()
   var listener = listenTcp(0, "127.0.0.1")
-  assert listener.ok, "view cancellation check 32"
+  assert listener.isOpen, "view cancellation check 32"
   var client = connect("127.0.0.1", listener.port)
   var server = accept(listener, deadline = afterMs(2000))
   assert client.isOpen and server.isOpen, "view cancellation check 35"

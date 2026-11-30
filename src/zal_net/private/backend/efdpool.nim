@@ -12,7 +12,7 @@ import zal_net/private/core/parked
 
 when defined(linux):
   proc nnEventfdNb(): cint {.importc: "nn_eventfd_nb".}
-    ## -1 before Linux 2.6.27 (or with NN_LINUX_COMPAT=1): a pipe then
+    ## -1 before Linux 2.6.27 (or with ZAL_LINUX_COMPAT=1): a pipe then
 
 const PoolMax = 256
 

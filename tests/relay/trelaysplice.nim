@@ -1,6 +1,6 @@
 {.feature: "assumeSync".}
 ## Plain <-> plain over TCP, 16 MiB each way with half-close: on Linux the
-## bulk goes through splice(2). With -d:nnStreamFaultTest the first splice
+## bulk goes through splice(2). With -d:zalStreamFaultTest the first splice
 ## output is refused, and the relay goes on through user space without
 ## losing what the pipe held.
 import std/assertions
@@ -12,7 +12,7 @@ import zal_net/raw/socket
 import zal_net/relay
 import zal_net/raw/tcp, zal_net/net/address
 
-when defined(linux) and defined(nnStreamFaultTest):
+when defined(linux) and defined(zalStreamFaultTest):
   proc rejectOutput() {.importc: "nn_test_reject_splice_output".}
   proc pending(): cint {.importc: "nn_test_splice_rejection_pending".}
 
@@ -79,7 +79,7 @@ proc main() {.passive.} =
   r.a.dst = r2
   r.b.src = r2
   r.b.dst = r1
-  when defined(linux) and defined(nnStreamFaultTest): rejectOutput()
+  when defined(linux) and defined(zalStreamFaultTest): rejectOutput()
   spawnTask runRelay(r)
   spawnTask writePlain(o1, 5)
   spawnTask readPlain(o2, 5)
@@ -90,7 +90,7 @@ proc main() {.passive.} =
     sleepMs(1)
     spins = spins + 1
   assert atomicLoad(gBad, moAcquire) == 0 and atomicLoad(gOk, moAcquire) == 2
-  when defined(linux) and defined(nnStreamFaultTest):
+  when defined(linux) and defined(zalStreamFaultTest):
     assert pending() == 0, "the relay never spliced"
     echo "PASS refused splice output: the relay goes on through user space"
   echo "PASS plain <-> plain over TCP, 16 MiB each way, half-close"

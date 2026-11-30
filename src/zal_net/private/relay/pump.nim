@@ -172,7 +172,7 @@ proc emitSome(r: Relay; d: DirectionPtr): int {.noinline.} =
       elif n == IoAgain:
         return InAgain
       else:
-        when defined(nnTraceRelay):
+        when defined(zalTraceRelay):
           stderr.writeLine("prefix write failed fd " & $d.dst & " result " & $n &
                            " prefix " & $(d.preLen - d.preAt) & " payload " & $(d.wEnd - d.wOff))
         return InFail
@@ -186,7 +186,7 @@ proc emitSome(r: Relay; d: DirectionPtr): int {.noinline.} =
       elif n == IoAgain:
         return InAgain
       else:
-        when defined(nnTraceRelay):
+        when defined(zalTraceRelay):
           stderr.writeLine("record write failed fd " & $d.dst & " result " & $n &
                            " bytes " & $(d.wEnd - d.wOff))
         return InFail

@@ -106,9 +106,9 @@ else:
     let v6 = address.family(target) == AF_INET6
     let proto = if v6: ipIcmpv6 else: ipIcmp
     var s = openIp(proto, v6, datagram = true, timeoutMs = timeoutMs)
-    if not s.ok:
+    if not s.isOpen:
       s = openIp(proto, v6, timeoutMs = timeoutMs)
-      if not s.ok:
+      if not s.isOpen:
         result.error = if denied(s): PingDenied else: PingFailed
         return
     let sequence = atomicFetchAdd(gSeq, 1, moRelaxed) + 1

@@ -38,12 +38,12 @@ proc leave(path: string): bool =
 proc main() {.passive.} =
   let path = tmpDir() & "nn-tunix-" & $getpid() & ".sock"
   var first = listenUnix(path)
-  assert first.ok, first.error
-  assert not listenUnix(path).ok               # live: refused
+  assert first.isOpen, first.error
+  assert not listenUnix(path).isOpen           # live: refused
   closeNow(first)
   assert leave(path)                           # stale: replaced
   var l = listenUnix(path)
-  assert l.ok, l.error
+  assert l.isOpen, l.error
   serve(l, echoStream)
   var c = connectUnix(path)
   assert c.isOpen and write(addr c, "hello over unix")
@@ -60,7 +60,7 @@ proc main() {.passive.} =
     let pb = tmpDir() & "nn-tunix-b-" & $getpid() & ".sock"
     var a = bindUnixDatagram(pa)
     var b = bindUnixDatagram(pb)
-    assert a.ok and b.ok
+    assert a.isOpen and b.isOpen
     spawnTask echoDgram(b)
     let msg = [byte 100, 97, 116, 97, 103, 114, 97, 109]   # "datagram"
     assert sendTo(a, msg, unixAddress(pb)) == msg.len
@@ -74,8 +74,8 @@ proc main() {.passive.} =
   when defined(linux):
     let name = "@nn-tunix-" & $getpid()
     var al = listenUnix(name)
-    assert al.ok, al.error
-    assert not listenUnix(name).ok             # the name is taken
+    assert al.isOpen, al.error
+    assert not listenUnix(name).isOpen         # the name is taken
     serve(al, echoStream)
     var ac = connectUnix(name)
     assert ac.isOpen and write(addr ac, "hello over unix")
@@ -85,7 +85,7 @@ proc main() {.passive.} =
     close(addr ac)
     assert close(al)
     var again = listenUnix(name)               # released with the socket
-    assert again.ok
+    assert again.isOpen
     closeNow(again)
     echo "PASS Linux abstract names: echo, name taken, released on close"
   quit 0

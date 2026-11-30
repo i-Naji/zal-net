@@ -71,8 +71,8 @@ proc takeNativeHandle*(s: UnixStreamPtr): cint = takeHandle(s.socket)
 proc isOpen*(s: UnixStream): bool {.inline.} = s.fd >= 0
 proc nativeHandle*(s: UnixStream): cint {.inline.} = s.fd
 proc nativeHandle*(s: UnixStreamPtr): cint {.inline.} = s.fd
-proc ok*(l: UnixListener): bool {.inline.} = l.fd >= 0
-proc ok*(u: UnixDatagram): bool {.inline.} = u.fd >= 0
+proc isOpen*(l: UnixListener): bool {.inline.} = l.fd >= 0
+proc isOpen*(u: UnixDatagram): bool {.inline.} = u.fd >= 0
 proc nativeHandle*(l: UnixListener): cint {.inline.} = l.fd
 proc nativeHandle*(u: UnixDatagram): cint {.inline.} = u.fd
 
@@ -135,7 +135,7 @@ proc takeUnixListener*(listener: UnixListenerPtr): UnixListener =
 proc listenUnixInto*(owner: UnixListenerPtr; path: string; backlog = 1024): int =
   ## Open a closed stable owner. Failure preserves its fields and native errors.
   ## The existing path policy replaces stale files and removes owned paths on close.
-  if owner[].ok: return ResourceBusy
+  if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
   if backlog <= 0 or backlog > int(high(cint)): return InvalidInput
   let a = unixAddress(path)
@@ -187,7 +187,7 @@ proc acceptUnixInto*(stream: UnixStreamPtr; listener: UnixListenerPtr;
   ## A cancelled wait preserves the listener. Failure preserves the output owner.
   ## Both owners stay stable until completion; one accept per listener per loop.
   if isOpen(stream[]): return ResourceBusy
-  if not listener[].ok: return ResourceClosed
+  if not listener[].isOpen: return ResourceClosed
   retain(tok)
   defer: release(tok)
   var fd = 0

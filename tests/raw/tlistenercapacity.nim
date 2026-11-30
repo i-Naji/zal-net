@@ -6,25 +6,25 @@ import zal_net/raw/tcp
 initRuntime()
 for cycle in 0..<256:
   var listener = listenTcp(0, "127.0.0.1")
-  assert listener.ok, "idle listener admission"
+  assert listener.isOpen, "idle listener admission"
   let descriptor = nativeHandle(listener)
   assert listenerSlot(descriptor) >= 0
   closeNow(listener)
-  assert not listener.ok and listenerSlot(descriptor) == -1
+  assert not listener.isOpen and listenerSlot(descriptor) == -1
   closeNow(listener)
 
 var owners = default(array[MaxListeners, TcpListener])
 for index in 0..<owners.len:
   owners[index] = listenTcp(0, "127.0.0.1")
-  assert owners[index].ok, "registry capacity"
+  assert owners[index].isOpen, "registry capacity"
 var rejected = listenTcp(0, "127.0.0.1")
-assert not rejected.ok and rejected.error.len > 0
+assert not rejected.isOpen and rejected.error.len > 0
 closeNow(rejected)
 for index in 0..<owners.len:
   closeNow(owners[index])
-  assert not owners[index].ok
+  assert not owners[index].isOpen
 var again = listenTcp(0, "127.0.0.1")
-assert again.ok, "capacity restored"
+assert again.isOpen, "capacity restored"
 closeNow(again)
 requestStop()
 drainRuntime()

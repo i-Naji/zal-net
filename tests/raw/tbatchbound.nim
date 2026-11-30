@@ -17,7 +17,7 @@ proc main() {.passive.} =
   assert initBatch(batch, 4, recvCtrl=true)
   var receiver = bindUdp(0, "127.0.0.1")
   var sender = bindUdp(0, "127.0.0.1")
-  assert receiver.ok and sender.ok
+  assert receiver.isOpen and sender.isOpen
   let destination = localAddress(receiver)
   let source = localAddress(sender)
   assert recvmmsgBatch(nativeHandle(receiver), batch, MSG_DONTWAIT, -1) == InvalidInput

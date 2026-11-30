@@ -71,7 +71,7 @@ proc parkedReader(s: TcpStreamPtr) {.passive.} =
 
 proc main() {.passive.} =
   var l = listenTcp(0, "127.0.0.1")
-  assert l.ok and l.port > 0, l.error
+  assert l.isOpen and l.port > 0, l.error
   serve(l, echoHalfClose)
   var k = 0
   while k < 50:
@@ -95,7 +95,7 @@ proc main() {.passive.} =
   assert close(q)
   assert not connect("127.0.0.1", q.port, timeoutMs = 1000).isOpen
   var again = listenTcp(q.port, "127.0.0.1")
-  assert again.ok
+  assert again.isOpen
   closeNow(again)
   echo "PASS a closed listener refuses and frees its port"
 

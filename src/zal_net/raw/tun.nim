@@ -72,7 +72,7 @@ const
 
 proc fd(t: TunDevice): cint {.inline.} = handle(t.socket)
 
-proc ok*(t: TunDevice): bool {.inline.} = t.fd >= 0
+proc isOpen*(t: TunDevice): bool {.inline.} = t.fd >= 0
 proc nativeHandle*(t: TunDevice): cint {.inline.} = t.fd
 
 proc fail(t: var TunDevice; what: string) =

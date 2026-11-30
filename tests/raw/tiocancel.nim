@@ -18,7 +18,7 @@ proc scheduleCancel(tok: CancelToken; done: ptr Event) =
 proc main() {.passive.} =
   let baseline = liveCancelTokens()
   var listener = listenTcp(0, "127.0.0.1")
-  assert listener.ok, "tiocancel check 21"
+  assert listener.isOpen, "tiocancel check 21"
   let acceptToken = newCancelToken()
   var acceptDone = default(Event)
   scheduleCancel(acceptToken, addr acceptDone)
@@ -26,7 +26,7 @@ proc main() {.passive.} =
   assert not rejected.isOpen, "tiocancel check 26"
   assert wait(addr acceptDone, afterMs(2000)) == wrReady, "tiocancel check 27"
   release(acceptToken)
-  assert listener.ok, "tiocancel check 29"
+  assert listener.isOpen, "tiocancel check 29"
 
   var client = connect("localhost", listener.port)
   assert client.isOpen, "tiocancel check 32"
@@ -65,13 +65,13 @@ proc main() {.passive.} =
 
   # Deadline expiry on accept is also local to that wait.
   assert not accept(listener, deadline = afterMs(10)).isOpen, "tiocancel check 71"
-  assert listener.ok, "tiocancel check 72"
+  assert listener.isOpen, "tiocancel check 72"
   close(addr client)
   close(addr server)
   closeNow(listener)
   var sender = bindUdp(0, "127.0.0.1")
   var receiver = bindUdp(0, "127.0.0.1", timeoutMs = 0)
-  assert sender.ok and receiver.ok, "UDP bind"
+  assert sender.isOpen and receiver.isOpen, "UDP bind"
   let destination = localAddress(receiver)
   var source = default(SocketAddress)
   let sent = sendTo(sender, empty, destination, afterMs(2000))
@@ -111,11 +111,11 @@ proc main() {.passive.} =
   assert recvFrom(receiver, empty, source, tok = stoppedUdp) == ECancelled, "UDP cancellation check 119"
   assert recvFrom(receiver, bytes, info, tok = stoppedUdp) == ECancelled, "UDP cancellation check 120"
   assert sendWithSource(sender, one, destination, loopback4(), tok = stoppedUdp) == ECancelled, "UDP cancellation check 121"
-  assert not connectUdp("localhost", port(destination), tok = stoppedUdp).ok, "UDP cancellation check 122"
+  assert not connectUdp("localhost", port(destination), tok = stoppedUdp).isOpen, "UDP cancellation check 122"
   release(stoppedUdp)
 
   var connected = connectUdp(destination)
-  assert connected.ok, "UDP cancellation check 126"
+  assert connected.isOpen, "UDP cancellation check 126"
   let connectedToken = newCancelToken()
   var connectedDone = default(Event)
   scheduleCancel(connectedToken, addr connectedDone)

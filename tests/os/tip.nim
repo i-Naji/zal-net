@@ -40,14 +40,14 @@ proc roundTrip(s: IpSocket): bool {.passive.} =
 
 proc main() {.passive.} =
   var raw = openIp(ipIcmp)
-  if raw.ok:
+  if raw.isOpen:
     assert roundTrip(raw)
     close(raw)
     echo "PASS a raw ICMP socket: echo request and reply with its IP header"
   else:
     echo "SKIP raw sockets need privileges here (", raw.error, ")"
   var dg = openIp(ipIcmp, datagram = true)
-  if dg.ok:
+  if dg.isOpen:
     assert roundTrip(dg)
     close(dg)
     echo "PASS the unprivileged ICMP datagram socket"

@@ -11,11 +11,11 @@
 #  define NN_GLIBC_MIN(maj, min) 1
 #endif
 
-/* NN_LINUX_COMPAT=1 forces the fallbacks for old kernels. */
+/* ZAL_LINUX_COMPAT=1 forces the fallbacks for old kernels. */
 static inline int nn_compat(void) {
   static int v = -1;
   if (v < 0) {
-    const char *e = getenv("NN_LINUX_COMPAT");
+    const char *e = getenv("ZAL_LINUX_COMPAT");
     v = e != NULL && e[0] == '1';
   }
   return v;

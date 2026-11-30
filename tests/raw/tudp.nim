@@ -67,7 +67,7 @@ proc main() {.passive.} =
   var bytes = [1'u8]
   var udpReceiver = bindUdp(0, "127.0.0.1")
   var udpSender = bindUdp(0, "127.0.0.1")
-  assert udpReceiver.ok and udpSender.ok
+  assert udpReceiver.isOpen and udpSender.isOpen
   let destination = localAddress(udpReceiver)
   var source = default(SocketAddress)
   clearEvent(addr done)
@@ -85,7 +85,7 @@ proc main() {.passive.} =
   echo "PASS ready UDP fairness and single argument evaluation"
 
   let s4 = bindUdp(0, "127.0.0.1")
-  assert s4.ok, s4.error
+  assert s4.isOpen, s4.error
   spawnTask echoServer(s4, 1)
   var c = openUdp()                       # dual stack
   assert sendTo(c, msg, sa("127.0.0.1:" & $port(localAddress(s4)))) == 5
@@ -109,7 +109,7 @@ proc main() {.passive.} =
   let s3 = bindUdp(0, "127.0.0.1")
   spawnTask echoServer(s3, 1)
   var cc = connectUdp("127.0.0.1", port(localAddress(s3)))
-  assert cc.ok and send(cc, msg) == 5 and recv(cc, buf) == 5
+  assert cc.isOpen and send(cc, msg) == 5 and recv(cc, buf) == 5
   close(cc)
   echo "PASS a connected UDP socket"
 

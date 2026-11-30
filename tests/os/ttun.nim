@@ -37,7 +37,7 @@ proc main() {.passive.} =
   close(empty)
   echo "PASS empty TUN ownership and transfer bounds"
   var t = openTun()
-  if not t.ok:
+  if not t.isOpen:
     echo "SKIP TUN devices need privileges here (", t.error, ")"
     quit 0
   let local = ipv4(10, 99, 0, 1)

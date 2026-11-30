@@ -37,14 +37,14 @@ proc retainedPayloadBuffers*(): int =
 
 proc relayMetadataBytes*(): int = sizeof(RelayObj)
 
-when defined(nnRelayFaultTest):
+when defined(zalRelayFaultTest):
   var rejectPayload: bool
   proc failNextPayloadAllocation*() = atomicStore(rejectPayload, true, moRelease)
 
 proc ensurePayload*(d: DirectionPtr): bool =
   ## Direction-affine; allocation failure leaves the direction unchanged.
   if d.payload != nil: return true
-  when defined(nnRelayFaultTest):
+  when defined(zalRelayFaultTest):
     var expected = true
     if atomicCompareExchange(rejectPayload, expected, false, moAcquireRelease, moAcquire):
       return false
@@ -284,7 +284,7 @@ proc runEnd(r: Relay) {.inline.} =
 
 proc failRelay*(r: Relay; why: string) =
   ## A handshake failure, before any pump runs: reset rather than FIN.
-  when defined(nnTraceRelay): stderr.writeLine("fail " & $r.fd & " " & why)
+  when defined(zalTraceRelay): stderr.writeLine("fail " & $r.fd & " " & why)
   else: discard why
   r.endReason = erRejected
   runEnd(r)
@@ -418,7 +418,7 @@ proc finishDir(r: Relay; d: DirectionPtr; graceful: bool; why = pfNone; code = 0
   ## Clean EOF propagates as a half-close (not after a failure). A failure
   ## fails the connection (`failStreams`); descriptors stay open until the
   ## other pump has finished. `why`/`code` say what ended a failed direction.
-  when defined(nnTraceRelay):
+  when defined(zalTraceRelay):
     stderr.writeLine("finish " & $d.src & " -> " & $d.dst & " graceful " & $graceful &
                      " why " & $why & " code " & $code)
   if graceful:
