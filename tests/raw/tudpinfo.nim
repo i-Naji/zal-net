@@ -29,7 +29,7 @@ proc main() {.passive.} =
   var src = default(IpAddress)
   assert parseIp("127.0.0.1", src)
   var from0 = default(SocketAddress)
-  let sf = sendWithSource(r, addr msg[0], 4, info.source, src)
+  let sf = sendWithSource(r, msg, info.source, src)
   if sf != 4: echo "sendFrom returned ", sf
   assert sf == 4
   assert recvFrom(s, buf, from0) == 4 and $ip(from0) == "127.0.0.1"

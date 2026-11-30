@@ -82,10 +82,6 @@ proc main() {.passive.} =
   let timeout = recvFrom(receiver, bytes, source, afterMs(10))
   assert timeout == IoTimedOut, "UDP read deadline result " & $timeout
   var info = default(DatagramInfo)
-  assert recvFrom(receiver, addr bytes[0], -1, addr info) == InvalidInput
-  assert sendWithSource(sender, addr bytes[0], -1, destination, loopback4()) == InvalidInput
-  assert send(sender, addr bytes[0], -1) == InvalidInput
-  assert recv(receiver, addr bytes[0], -1) == InvalidInput
   var batch = default(MmsgBatch)
   assert not initBatch(batch, 0), "UDP cancellation check 94"
   assert not initBatch(batch, MaxBatchSlots + 1), "UDP cancellation check 95"

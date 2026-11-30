@@ -186,21 +186,14 @@ proc close*(u: var UdpSocket) =
   if u.fd >= 0:
     closeFd(takeHandle(u.socket))
 
-template sendTo*(u: UdpSocket; p: pointer; n: int; to: SocketAddress;
-                 deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  udpSendTo(nativeHandle(u), u.family, u.timeoutMs, p, n, to, deadline, ioCancellation(tok))
+type Window = object
+  start: pointer
+  count: int
 
-template recvFrom*(u: UdpSocket; p: pointer; n: int; src: nil ptr SocketAddress = nil;
-                   deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  udpRecvFrom(nativeHandle(u), u.timeoutMs, p, n, src, deadline, ioCancellation(tok))
-
-template send*(u: UdpSocket; p: pointer; n: int; deadline: Deadline = never;
-               tok: nil CancelToken = nil): int =
-  udpSend(nativeHandle(u), u.timeoutMs, p, n, deadline, ioCancellation(tok))
-
-template recv*(u: UdpSocket; p: pointer; n: int; deadline: Deadline = never;
-               tok: nil CancelToken = nil): int =
-  udpRecv(nativeHandle(u), u.timeoutMs, p, n, deadline, ioCancellation(tok))
+proc window(buf: openArray[byte]): Window {.inline.} =
+  ## The address and length of `buf` together, so that a template below
+  ## evaluates its buffer argument once.
+  Window(start: dataPtr(buf), count: buf.len)
 
 template recvBatch*(u: UdpSocket; b: ptr MmsgBatch; deadline: Deadline = never;
                     tok: nil CancelToken = nil): int =
@@ -212,18 +205,27 @@ template sendBatch*(u: UdpSocket; b: ptr MmsgBatch; n: int; deadline: Deadline =
 
 template sendTo*(u: UdpSocket; buf: openArray[byte]; to: SocketAddress; deadline: Deadline = never;
                  tok: nil CancelToken = nil): int =
-  sendTo(u, dataPtr(buf), buf.len, to, deadline, tok)
+  block:
+    let w = window(buf)
+    udpSendTo(nativeHandle(u), u.family, u.timeoutMs, w.start, w.count, to, deadline, ioCancellation(tok))
 
 template recvFrom*(u: UdpSocket; buf: var openArray[byte]; src: var SocketAddress; deadline: Deadline = never;
                    tok: nil CancelToken = nil): int =
-  recvFrom(u, dataPtr(buf), buf.len, addr src, deadline, tok)
+  block:
+    let w = window(buf)
+    udpRecvFrom(nativeHandle(u), u.timeoutMs, w.start, w.count, addr src, deadline, ioCancellation(tok))
 
 template send*(u: UdpSocket; buf: openArray[byte]; deadline: Deadline = never;
                tok: nil CancelToken = nil): int =
-  send(u, dataPtr(buf), buf.len, deadline, tok)
+  block:
+    let w = window(buf)
+    udpSend(nativeHandle(u), u.timeoutMs, w.start, w.count, deadline, ioCancellation(tok))
+
 template recv*(u: UdpSocket; buf: var openArray[byte]; deadline: Deadline = never;
                tok: nil CancelToken = nil): int =
-  recv(u, dataPtr(buf), buf.len, deadline, tok)
+  block:
+    let w = window(buf)
+    udpRecv(nativeHandle(u), u.timeoutMs, w.start, w.count, deadline, ioCancellation(tok))
 
 # ------------------------------------------------------------- metadata
 
@@ -232,16 +234,6 @@ proc enableInfo*(u: UdpSocket): bool =
   ## TOS/traffic class to received datagrams (read them with the
   ## DatagramInfo form of `recvFrom`).
   result = u.fd >= 0 and nnEnableInfo(u.fd) > 0
-
-template recvFrom*(u: UdpSocket; p: pointer; n: int; info: ptr DatagramInfo;
-                   deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  udpRecvInfo(nativeHandle(u), u.timeoutMs, p, n, info, deadline, ioCancellation(tok))
-
-template sendWithSource*(u: UdpSocket; p: pointer; n: int; to: SocketAddress;
-                         source: IpAddress; ifIndex = 0'u32; deadline: Deadline = never;
-                         tok: nil CancelToken = nil): int =
-  udpSendWithSource(nativeHandle(u), u.family, u.timeoutMs, p, n, to, source,
-                    ifIndex, deadline, ioCancellation(tok))
 
 # ------------------------------------------------- multicast and broadcast
 
@@ -276,9 +268,15 @@ proc setBroadcast*(u: UdpSocket; on = true): bool =
 
 template recvFrom*(u: UdpSocket; buf: var openArray[byte]; info: var DatagramInfo; deadline: Deadline = never;
                    tok: nil CancelToken = nil): int =
-  recvFrom(u, dataPtr(buf), buf.len, addr info, deadline, tok)
+  ## One datagram with what the kernel says about it (see `enableInfo`).
+  block:
+    let w = window(buf)
+    udpRecvInfo(nativeHandle(u), u.timeoutMs, w.start, w.count, addr info, deadline, ioCancellation(tok))
 
 template sendWithSource*(u: UdpSocket; buf: openArray[byte]; to: SocketAddress; source: IpAddress;
                    ifIndex: uint32 = 0'u32; deadline: Deadline = never;
                    tok: nil CancelToken = nil): int =
-  sendWithSource(u, dataPtr(buf), buf.len, to, source, ifIndex, deadline, tok)
+  block:
+    let w = window(buf)
+    udpSendWithSource(nativeHandle(u), u.family, u.timeoutMs, w.start, w.count, to, source,
+                      ifIndex, deadline, ioCancellation(tok))

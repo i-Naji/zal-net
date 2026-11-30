@@ -14,13 +14,10 @@ import zal_net/raw/udp
 
 var turns = 0
 var done: Event
-var bufferCalls, lengthCalls, addressCalls = 0
-proc datagramBuffer(p: pointer): pointer =
+var bufferCalls, addressCalls = 0
+proc datagramBuffer(b: openArray[byte]): openArray[byte] {.establishesBorrow.} =
   inc bufferCalls
-  result = p
-proc datagramLength(n: int): int =
-  inc lengthCalls
-  result = n
+  result = b
 proc datagramAddress(address: SocketAddress): SocketAddress =
   inc addressCalls
   result = address
@@ -77,12 +74,11 @@ proc main() {.passive.} =
   turns = 0
   assert trySpawnTask(observer())
   for i in 0 ..< 128:
-    assert sendTo(udpSender, datagramBuffer(addr bytes[0]),
-      datagramLength(bytes.len), datagramAddress(destination), afterMs(2000)) == 1
-    assert recvFrom(udpReceiver, addr bytes[0], bytes.len,
-      addr source, afterMs(2000)) == 1
+    assert sendTo(udpSender, datagramBuffer(bytes),
+      datagramAddress(destination), afterMs(2000)) == 1
+    assert recvFrom(udpReceiver, bytes, source, afterMs(2000)) == 1
   assert isSet(addr done), "ready UDP yields before another wait can schedule the observer"
-  assert turns == 1 and bufferCalls == 128 and lengthCalls == 128 and addressCalls == 128,
+  assert turns == 1 and bufferCalls == 128 and addressCalls == 128,
     "scalar UDP arguments are captured once across the I/O budget yield"
   close(udpSender)
   close(udpReceiver)

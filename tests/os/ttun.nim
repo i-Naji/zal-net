@@ -52,7 +52,7 @@ proc main() {.passive.} =
   var u = bindUdp(initSocketAddress(local, 0))
   assert u.error.len == 0
   var payload = [byte 104, 101, 108, 108, 111, 32, 116, 117, 110]   # "hello tun"
-  assert sendTo(u, addr payload[0], payload.len, initSocketAddress(peer, 9)) == payload.len
+  assert sendTo(u, payload, initSocketAddress(peer, 9)) == payload.len
 
   var pkt = default(array[2048, byte])
   var n = 0
@@ -85,7 +85,7 @@ proc main() {.passive.} =
 
   var got = default(array[64, byte])
   var src = default(SocketAddress)
-  let k = recvFrom(u, addr got[0], got.len, addr src, afterMs(3000))
+  let k = recvFrom(u, got, src, afterMs(3000))
   assert k == payload.len and port(src) == 9 and $ip(src) == "10.99.0.2"
   echo "PASS a packet written into the device reached the UDP socket"
   close(u)

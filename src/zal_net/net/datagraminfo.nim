@@ -3,7 +3,7 @@ import zal_net/net/address
 
 type
   DatagramInfo* = object
-    ## What `recvFrom(u, p, n, addr info)` learns about a datagram (after
+    ## What `recvFrom(u, buf, info)` learns about a datagram (after
     ## `enableInfo`): unknown fields stay 0 / -1.
     source*: SocketAddress
     destination*: IpAddress       ## the address it was sent to (multicast groups too)
