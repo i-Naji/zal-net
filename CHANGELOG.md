@@ -55,3 +55,4 @@
 - Reads and writes on typed owners take `openArray[byte]`: `recvInto(s, buf)`, `sendFrom(s, data)`, `readExactly`, `writeAll` on raw TCP and Unix streams, `recvFrom`, `sendTo`, `recv`, `send` and `sendWithSource` on raw UDP and Unix datagrams, TUN and raw IP, `StreamView`, and the `recv` and `send` of a `StreamOps` table. The pointer and length forms are gone; the `fd*` procs over a bare descriptor keep them. `writable(p, n)` and `readable(p, n)` in `buffers` view memory that is not a seq or an array.
 - `sameBytes` compares two `openArray[byte]`.
 - The tester judges a compiler repro by its output; the repros fixed on `3cc83e2f` are removed.
+- `u64be`, `putU64be`, `beU64` and `putBeU64` are one load or store and a byte swap (`std/endians`).

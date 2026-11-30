@@ -1,33 +1,30 @@
 ## Byte helpers for protocol code: big-endian integers over open arrays and
 ## raw pointers, and a comparison whose time does not depend on the data.
+import std/endians
 
 proc u16be*(buf: openArray[byte]; i: int): uint16 {.inline.} =
   result = (uint16(buf[i]) shl 8) or uint16(buf[i + 1])
 
-proc u64be*(buf: openArray[byte]; i: int): uint64 =
+proc u64be*(buf: openArray[byte]; i: int): uint64 {.inline.} =
+  discard buf[i + 7]                # the bounds check for all eight
   result = 0
-  for k in 0 ..< 8:
-    result = (result shl 8) or uint64(buf[i + k])
+  bigEndian64(addr result, unsafeAddr buf[i])
 
 proc putU16be*(buf: var openArray[byte]; i: int; n: uint16) {.inline.} =
   buf[i] = byte(n shr 8)
   buf[i + 1] = byte(n and 0xff)
 
-proc putU64be*(buf: var openArray[byte]; i: int; n: uint64) =
+proc putU64be*(buf: var openArray[byte]; i: int; n: uint64) {.inline.} =
   var x = n
-  var k = 7
-  while k >= 0:
-    buf[i + k] = byte(x and 0xff)
-    x = x shr 8
-    k = k - 1
+  buf[i + 7] = 0                    # the bounds check for all eight
+  bigEndian64(addr buf[i], addr x)
 
 proc beU16*(p: ptr UncheckedArray[byte]; i: int): uint16 {.inline.} =
   result = (uint16(p[i]) shl 8) or uint16(p[i + 1])
 
 proc beU64*(p: ptr UncheckedArray[byte]; i: int): uint64 {.inline.} =
   result = 0
-  for k in 0 ..< 8:
-    result = (result shl 8) or uint64(p[i + k])
+  bigEndian64(addr result, addr p[i])
 
 proc putBeU16*(p: ptr UncheckedArray[byte]; i: int; v: uint16) {.inline.} =
   p[i] = byte(v shr 8)
@@ -35,11 +32,7 @@ proc putBeU16*(p: ptr UncheckedArray[byte]; i: int; v: uint16) {.inline.} =
 
 proc putBeU64*(p: ptr UncheckedArray[byte]; i: int; v: uint64) {.inline.} =
   var x = v
-  var k = 7
-  while k >= 0:
-    p[i + k] = byte(x and 0xff)
-    x = x shr 8
-    k = k - 1
+  bigEndian64(addr p[i], addr x)
 
 proc sameBytes*(a, b: openArray[byte]): bool =
   ## Equal, compared in time that depends only on the length (secrets,
