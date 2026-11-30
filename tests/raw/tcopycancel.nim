@@ -8,12 +8,12 @@ type LegacyStream = object
   calls: int
 type LegacyStreamPtr = ptr LegacyStream
 
-proc recvInto(s: LegacyStreamPtr; buf: pointer; count: int; until: Deadline): int {.passive.} =
+proc recvInto(s: LegacyStreamPtr; buf: var openArray[byte]; until: Deadline): int {.passive.} =
   s.calls = s.calls + 1
   result = 0
-proc sendFrom(s: LegacyStreamPtr; buf: pointer; count: int; until: Deadline): int {.passive.} =
+proc sendFrom(s: LegacyStreamPtr; data: openArray[byte]; until: Deadline): int {.passive.} =
   s.calls = s.calls + 1
-  result = count
+  result = data.len
 proc shutdownWrite(s: LegacyStreamPtr) = s.calls = s.calls + 1
 proc interrupt(s: LegacyStreamPtr) = s.calls = s.calls + 1
 

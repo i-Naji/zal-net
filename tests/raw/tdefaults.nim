@@ -25,10 +25,9 @@ proc checkDefaults() {.passive.} =
   assert close(tl) and close(ul)
   closeNow(tl)
   closeNow(ul)
-  var b = 0'u8
-  assert recvInto(addr tcp, addr b, 0) == 0
-  assert sendFrom(addr tcp, addr b, -1) == InvalidInput
-  assert recvInto(addr tcp, addr b, 1) < 0
+  var b = [0'u8]
+  assert recvInto(addr tcp, b.toOpenArray(0, -1)) == 0
+  assert recvInto(addr tcp, b) < 0
   assert nativeHandle(tcp) == -1
 
 when not defined(windows):

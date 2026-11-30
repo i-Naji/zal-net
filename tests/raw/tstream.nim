@@ -25,12 +25,12 @@ const Total = 4 * 1024 * 1024
 type ReadyStream = object
   remaining: int
 
-proc recvInto(s: ptr ReadyStream; p: pointer; n: int; deadline: Deadline): int {.passive.} =
-  result = min(s.remaining, n)
+proc recvInto(s: ptr ReadyStream; buf: var openArray[byte]; deadline: Deadline): int {.passive.} =
+  result = min(s.remaining, buf.len)
   s.remaining = s.remaining - result
 
-proc sendFrom(s: ptr ReadyStream; p: pointer; n: int; deadline: Deadline): int {.passive.} =
-  result = n
+proc sendFrom(s: ptr ReadyStream; data: openArray[byte]; deadline: Deadline): int {.passive.} =
+  result = data.len
 
 proc markReady(done: ptr Event) {.passive.} =
   setEvent(done)
@@ -92,7 +92,7 @@ proc sender(c: TcpStreamPtr) {.passive.} =
     while i < n:
       buf[i] = pattern(sent + i)
       i = i + 1
-    assert writeAll(c, addr buf[0], n)
+    assert writeAll(c, buf.toOpenArray(0, n - 1))
     sent = sent + n
   shutdownWrite(c)
 
@@ -103,7 +103,7 @@ proc roundTrip[S: ByteStream](c: S) {.passive, untyped.} =
   var buf = default(array[65536, byte])
   var got = 0
   while true:
-    let n = recvInto(c, addr buf[0], buf.len, never)
+    let n = recvInto(c, buf, never)
     if n == 0: break
     assert n > 0, $n
     var i = 0
@@ -122,7 +122,7 @@ proc unixSender(c: UnixStreamPtr) {.passive.} =
     while i < n:
       buf[i] = pattern(sent + i)
       i = i + 1
-    assert writeAll(c, addr buf[0], n)
+    assert writeAll(c, buf.toOpenArray(0, n - 1))
     sent = sent + n
   shutdownWrite(c)
 

@@ -255,18 +255,21 @@ proc closeNow*(l: var UnixListener) =
     unlinkPath(l.path)
     l.path = ""
 
-proc recvInto*(s: UnixStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdRecv(s.fd, s.timeoutMs, p, n, deadline, tok)
-proc sendFrom*(s: UnixStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdSend(s.fd, s.timeoutMs, p, n, deadline, tok)
+proc recvInto*(s: UnixStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+  ## Up to `buf.len` bytes: how many, 0 at EOF, <0 on an error or timeout.
+  result = fdRecv(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
+proc sendFrom*(s: UnixStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+  ## Some of `data`, at least one byte: how many, <0 on an error or timeout.
+  result = fdSend(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
 proc recvVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
   result = fdRecvv(s.fd, s.timeoutMs, iov, count, deadline, tok)
 proc sendVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
   result = fdSendv(s.fd, s.timeoutMs, iov, count, deadline, tok)
-proc readExactly*(s: UnixStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
-  result = fdReadExactly(s.fd, s.timeoutMs, p, n, deadline, tok)
-proc writeAll*(s: UnixStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
-  result = fdWriteAll(s.fd, s.timeoutMs, p, n, deadline, tok)
+proc readExactly*(s: UnixStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+  ## All of `buf` and never more: what follows stays in the socket.
+  result = fdReadExactly(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
+proc writeAll*(s: UnixStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+  result = fdWriteAll(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
 proc write*(s: UnixStreamPtr; data: string; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
   var bytes = data
   result = bytes.len == 0 or fdWriteAll(s.fd, s.timeoutMs, cast[pointer](bytes.toCString), bytes.len, deadline, tok)
@@ -281,23 +284,11 @@ proc close*(s: UnixStreamPtr) =
   if s.fd >= 0:
     closeFd(takeHandle(s.socket))
 
-template recvInto*(s: UnixStreamPtr; buf: var openArray[byte]; deadline: Deadline =
-  never; tok: nil CancelToken = nil): int = recvInto(s, dataPtr(buf), buf.len, deadline, tok)
-
-template sendFrom*(s: UnixStreamPtr; buf: openArray[byte]; deadline: Deadline =
-  never; tok: nil CancelToken = nil): int = sendFrom(s, dataPtr(buf), buf.len, deadline, tok)
-
 template recv*(s: UnixStreamPtr; buf: var openArray[byte]; deadline: Deadline =
   never; tok: nil CancelToken = nil): int = recvInto(s, buf, deadline, tok)
 
 template send*(s: UnixStreamPtr; buf: openArray[byte]; deadline: Deadline =
   never; tok: nil CancelToken = nil): int = sendFrom(s, buf, deadline, tok)
-
-template readExactly*(s: UnixStreamPtr; buf: var openArray[byte]; deadline: Deadline =
-  never; tok: nil CancelToken = nil): bool = readExactly(s, dataPtr(buf), buf.len, deadline, tok)
-
-template writeAll*(s: UnixStreamPtr; buf: openArray[byte]; deadline: Deadline =
-  never; tok: nil CancelToken = nil): bool = writeAll(s, dataPtr(buf), buf.len, deadline, tok)
 
 
 # ---------------------------------------------------------------- datagrams

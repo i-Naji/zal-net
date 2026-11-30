@@ -21,7 +21,7 @@ proc sleeper() {.passive.} =
 proc reader(s: TcpStreamPtr) {.passive.} =
   var data = default(array[16, byte])
   discard atomicFetchAdd(entered, 1, moRelease)
-  assert recvInto(s, addr data[0], data.len, never) == ECancelled
+  assert recvInto(s, data, never) == ECancelled
   close(s)
   discard atomicFetchAdd(done, 1, moRelease)
 proc relayWait(a, b: TcpStreamPtr) {.passive.} =

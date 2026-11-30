@@ -39,24 +39,24 @@ type
     ## Reads and writes with the stream's own results: >0 bytes, 0 end of
     ## stream (reads), <0 an error or IoTimedOut. Either may move fewer
     ## bytes than asked.
-    proc recvInto(s: Self; p: pointer; n: int; deadline: Deadline): int {.passive.}
-    proc sendFrom(s: Self; p: pointer; n: int; deadline: Deadline): int {.passive.}
+    proc recvInto(s: Self; buf: var openArray[byte]; deadline: Deadline): int {.passive.}
+    proc sendFrom(s: Self; data: openArray[byte]; deadline: Deadline): int {.passive.}
 
   DuplexStream* = concept
     ## A ByteStream that can end its sending side alone (the peer reads
     ## end of stream, reading goes on) and be interrupted: whatever is
     ## parked on it wakes and fails.
-    proc recvInto(s: Self; p: pointer; n: int; deadline: Deadline): int {.passive.}
-    proc sendFrom(s: Self; p: pointer; n: int; deadline: Deadline): int {.passive.}
+    proc recvInto(s: Self; buf: var openArray[byte]; deadline: Deadline): int {.passive.}
+    proc sendFrom(s: Self; data: openArray[byte]; deadline: Deadline): int {.passive.}
     proc shutdownWrite(s: Self)
     proc interrupt(s: Self)
 
   CancellableByteStream* = concept
     ## Token-aware custom streams keep their owner usable after a cancelled
     ## wait. A copy/relay with a token rejects unsupported streams before I/O.
-    proc recvInto(s: Self; p: pointer; n: int; deadline: Deadline;
+    proc recvInto(s: Self; buf: var openArray[byte]; deadline: Deadline;
                   tok: nil CancelToken): int {.passive.}
-    proc sendFrom(s: Self; p: pointer; n: int; deadline: Deadline;
+    proc sendFrom(s: Self; data: openArray[byte]; deadline: Deadline;
                   tok: nil CancelToken): int {.passive.}
 
 
@@ -96,9 +96,9 @@ proc plainCopy[A: ByteStream; B: ByteStream](src: A; dst: B; act: ptr int64; idl
       fdRecvInline(nativeHandle(src), src.timeoutMs, addr buf[0], buf.len, idleDeadline(act, idleMs), n, tokens.operation, tokens.ownerStop, tokens.peerStop)
     else:
       when A is CancellableByteStream:
-        n = recvInto(src, addr buf[0], buf.len, idleDeadline(act, idleMs), tokens.operation)
+        n = recvInto(src, buf, idleDeadline(act, idleMs), tokens.operation)
       else:
-        n = recvInto(src, addr buf[0], buf.len, idleDeadline(act, idleMs))
+        n = recvInto(src, buf, idleDeadline(act, idleMs))
     if n == 0: return
     if n < 0:
       if n == IoTimedOut and stillActive(act, idleMs): continue
@@ -112,9 +112,9 @@ proc plainCopy[A: ByteStream; B: ByteStream](src: A; dst: B; act: ptr int64; idl
         fdSendInline(nativeHandle(dst), dst.timeoutMs, addr buf[off], n - off, idleDeadline(act, idleMs), k, tokens.operation, tokens.ownerStop, tokens.peerStop)
       else:
         when B is CancellableByteStream:
-          k = sendFrom(dst, addr buf[off], n - off, idleDeadline(act, idleMs), tokens.operation)
+          k = sendFrom(dst, buf.toOpenArray(off, n - 1), idleDeadline(act, idleMs), tokens.operation)
         else:
-          k = sendFrom(dst, addr buf[off], n - off, idleDeadline(act, idleMs))
+          k = sendFrom(dst, buf.toOpenArray(off, n - 1), idleDeadline(act, idleMs))
       if k <= 0:
         if k == IoTimedOut and stillActive(act, idleMs): continue
         result.error = if k == 0: -1 else: k

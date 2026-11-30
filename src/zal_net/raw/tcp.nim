@@ -100,14 +100,13 @@ proc port*(l: TcpListener): uint16 {.inline.} = port(l.local)
 
 # -------------------------------------------------------------- primitives
 
-proc recvInto*(s: TcpStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  ## Up to `n` bytes into p: how many, 0 at EOF, <0 on an error or timeout.
-  result = fdRecv(s.fd, s.timeoutMs, p, n, deadline, tok)
+proc recvInto*(s: TcpStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+  ## Up to `buf.len` bytes: how many, 0 at EOF, <0 on an error or timeout.
+  result = fdRecv(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
 
-proc sendFrom*(s: TcpStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  ## Some of the `n` bytes at p (at least one): how many, <0 on an error or
-  ## timeout.
-  result = fdSend(s.fd, s.timeoutMs, p, n, deadline, tok)
+proc sendFrom*(s: TcpStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+  ## Some of `data`, at least one byte: how many, <0 on an error or timeout.
+  result = fdSend(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
 
 proc recvVectored*(s: TcpStreamPtr; iov: ptr IoVec; count: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
   ## One readv into `count` buffers: bytes read, 0 at EOF, <0 as `recvInto`.
@@ -145,34 +144,22 @@ proc setNoDelay*(s: TcpStream; on = true) =
 
 # ------------------------------------------------------------------ helpers
 
-proc readExactly*(s: TcpStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
-  ## Exactly `n` bytes (never more: what follows stays in the socket).
-  result = fdReadExactly(s.fd, s.timeoutMs, p, n, deadline, tok)
+proc readExactly*(s: TcpStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+  ## All of `buf` and never more: what follows stays in the socket.
+  result = fdReadExactly(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
 
-proc writeAll*(s: TcpStreamPtr; p: pointer; n: int; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
-  result = fdWriteAll(s.fd, s.timeoutMs, p, n, deadline, tok)
+proc writeAll*(s: TcpStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+  result = fdWriteAll(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
 
 proc write*(s: TcpStreamPtr; data: string; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
   var bytes = data
   result = bytes.len == 0 or fdWriteAll(s.fd, s.timeoutMs, cast[pointer](bytes.toCString), bytes.len, deadline, tok)
-
-template recvInto*(s: TcpStreamPtr; buf: var openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  recvInto(s, dataPtr(buf), buf.len, deadline, tok)
-
-template sendFrom*(s: TcpStreamPtr; buf: openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  sendFrom(s, dataPtr(buf), buf.len, deadline, tok)
 
 template recv*(s: TcpStreamPtr; buf: var openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): int =
   recvInto(s, buf, deadline, tok)
 
 template send*(s: TcpStreamPtr; buf: openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): int =
   sendFrom(s, buf, deadline, tok)
-
-template readExactly*(s: TcpStreamPtr; buf: var openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): bool =
-  readExactly(s, dataPtr(buf), buf.len, deadline, tok)
-
-template writeAll*(s: TcpStreamPtr; buf: openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): bool =
-  writeAll(s, dataPtr(buf), buf.len, deadline, tok)
 
 # ----------------------------------------------------------------- connect
 

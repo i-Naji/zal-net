@@ -65,7 +65,7 @@ var gParked: int     # atomic: readers that returned
 
 proc parkedReader(s: TcpStreamPtr) {.passive.} =
   var b = default(array[16, byte])
-  let n = recvInto(s, addr b[0], b.len, afterMs(5000))
+  let n = recvInto(s, b, afterMs(5000))
   assert n <= 0 and n != IoTimedOut, $n     # woken by the shutdown, not the deadline
   discard atomicFetchAdd(gParked, 1, moAcquireRelease)
 
@@ -88,7 +88,7 @@ proc main() {.passive.} =
   assert recv(addr s, b) == IoTimedOut and elapsedMs(t0) >= 150
   s.timeoutMs = 0
   t0 = monoNow()
-  assert recvInto(addr s, addr b[0], b.len, afterMs(100)) == IoTimedOut and elapsedMs(t0) >= 80
+  assert recvInto(addr s, b, afterMs(100)) == IoTimedOut and elapsedMs(t0) >= 80
   close(addr s)
   echo "PASS the idle limit and an operation deadline end a read"
 
@@ -130,7 +130,7 @@ proc main() {.passive.} =
     assert n > 0
     got = got + n
     if got < 7:   # a short read: take the rest plainly
-      assert readExactly(addr v, addr r2[got - 2], 7 - got)
+      assert readExactly(addr v, r2.toOpenArray(got - 2, 4))
       got = 7
   assert r1 == [byte 1, 2] and r2 == [byte 3, 4, 5, 6, 7]
   close(addr v)
