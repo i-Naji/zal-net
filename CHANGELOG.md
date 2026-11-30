@@ -51,3 +51,4 @@
 - Use Nimony `5ed7415d`: `Channel.recv`, `Promise.wait`, `Slot.wait`, `newShared` and `offload` ask for a value type with a default (`T: HasDefault`).
 - Use Nimony `9b92d71f`.
 - Use Nimony `0c75778f` (0.6.4).
+- Use Nimony `3cc83e2f`.
