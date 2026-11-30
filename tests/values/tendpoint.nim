@@ -103,9 +103,9 @@ proc main() =
   assert beU64(bp, 8) == 42'u64
   var x = [1'u8, 2, 3]
   var y = [1'u8, 2, 3]
-  assert sameBytes(addr x[0], addr y[0], 3)
+  assert sameBytes(x, y)
   y[2] = 4
-  assert not sameBytes(addr x[0], addr y[0], 3)
+  assert not sameBytes(x, y)
   echo "PASS bytes"
 
 main()

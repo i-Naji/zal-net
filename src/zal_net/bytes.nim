@@ -41,13 +41,13 @@ proc putBeU64*(p: ptr UncheckedArray[byte]; i: int; v: uint64) {.inline.} =
     x = x shr 8
     k = k - 1
 
-proc sameBytes*(a, b: pointer; n: int): bool =
-  ## Equal, compared in time that depends only on `n` (secrets, tokens).
-  let x = cast[ptr UncheckedArray[byte]](a)
-  let y = cast[ptr UncheckedArray[byte]](b)
+proc sameBytes*(a, b: openArray[byte]): bool =
+  ## Equal, compared in time that depends only on the length (secrets,
+  ## tokens). Views of different lengths are never equal.
+  if a.len != b.len: return false
   var acc = 0'u8
-  for i in 0 ..< n:
-    acc = acc or (x[i] xor y[i])
+  for i in 0 ..< a.len:
+    acc = acc or (a[i] xor b[i])
   result = acc == 0
 
 proc b64Val(c: char): int {.inline.} =

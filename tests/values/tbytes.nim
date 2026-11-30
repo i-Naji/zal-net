@@ -14,9 +14,10 @@ proc main() =
   assert beU64(cast[ptr UncheckedArray[byte]](addr b[0]), 2) == 0x0102030405060708'u64
   var x = [1'u8, 2, 3]
   var y = [1'u8, 2, 3]
-  assert sameBytes(addr x[0], addr y[0], 3)
+  assert sameBytes(x, y)
   y[2] = 4
-  assert not sameBytes(addr x[0], addr y[0], 3)
+  assert not sameBytes(x, y)
+  assert not sameBytes(x, x.toOpenArray(0, 1))
   var o: seq[byte] = @[]
   assert b64DecodeStrict("AAECAw==", o) and o == @[0'u8, 1, 2, 3]
   assert b64DecodeStrict("AAECAw", o) and o == @[0'u8, 1, 2, 3]
