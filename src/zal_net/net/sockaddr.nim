@@ -26,8 +26,6 @@ when defined(macosx):
     AI_PASSIVE* = 1.cint
     AI_V4MAPPED* = 0x800.cint
     AI_ALL* = 0x100.cint
-    SIGPIPE* = 13.cint
-    SIG_IGN* = 1.cint
     SIGINT* = 2.cint
     SIGTERM* = 15.cint
     EInProgress* = 36
@@ -58,8 +56,6 @@ elif defined(windows):
     AI_PASSIVE* = 1.cint
     AI_V4MAPPED* = 0x800.cint
     AI_ALL* = 0x100.cint
-    SIGPIPE* = 13.cint
-    SIG_IGN* = 1.cint
     SIGINT* = 2.cint
     SIGTERM* = 15.cint
     EInProgress* = 115               ## what sys/win/nn_win.c reports for WSAEWOULDBLOCK on connect
@@ -88,8 +84,6 @@ else:
     AI_PASSIVE* = 1.cint
     AI_V4MAPPED* = 8.cint
     AI_ALL* = 0x10.cint
-    SIGPIPE* = 13.cint
-    SIG_IGN* = 1.cint
     SIGINT* = 2.cint
     SIGTERM* = 15.cint
     EInProgress* = 115

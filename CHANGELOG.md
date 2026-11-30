@@ -57,3 +57,4 @@
 - The tester judges a compiler repro by its output; the repros fixed on `3cc83e2f` are removed.
 - `u64be`, `putU64be`, `beU64` and `putBeU64` are one load or store and a byte swap (`std/endians`).
 - Removed `interruptFd` and `nudgeFd` (`rt`) and `interrupt` on a TUN device: none of them could wake anything.
+- Removed the unused `SIGPIPE` and `SIG_IGN` constants from `net/sockaddr`.

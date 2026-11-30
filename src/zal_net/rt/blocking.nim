@@ -176,9 +176,6 @@ proc blockingMain(arg: nil pointer) {.nimcall.} =
 
   discard atomicFetchSub(gActiveWorkers, 1, moRelease)
 
-proc stopBlockingPool*()
-proc joinBlockingPool*(): bool
-
 proc initBlockingPool*(threads = 0; maxQueued = 4096) =
   {.cast(assumeSync).}:
     ## Start the pool: `threads`, else NN_BLOCKING_THREADS, else 4. Called

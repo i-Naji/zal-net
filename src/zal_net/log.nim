@@ -244,9 +244,6 @@ proc releaseRings() =
   if gShards > 0: freeShared(gRings)
   gShards = 0
 
-proc stopLogger*()
-proc joinLogger*(): bool
-
 proc initLogger*(fd: cint = 2; level = lvInfo; ringSlots = 1024): bool =
   ## Borrow `fd` until joinLogger succeeds. Call after initRuntime. Repeated
   ## initialization while running succeeds; shutdown is final (no restart).
