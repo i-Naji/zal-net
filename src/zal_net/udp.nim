@@ -70,7 +70,7 @@ type
 
 proc fd(u: UdpSocket): cint {.inline.} = u.slot - 1
 
-proc `=destroy`*(u: UdpSocket) =
+proc `=destroy`*(u: var UdpSocket) =
   ## The descriptor goes when the value does, so the error path that nobody
   ## wrote cannot leak it. The token reference goes with it.
   if u.fd >= 0: closeFd(u.fd)

@@ -96,7 +96,7 @@ type
 
 proc fd(c: Conn): cint {.inline.} = c.slot - 1
 
-proc `=destroy`*(c: Conn) =
+proc `=destroy`*(c: var Conn) =
   ## The descriptor goes when the value does, so the error path that nobody
   ## wrote cannot leak it. A hand-written destructor replaces the field-wise
   ## one, so the buffers are freed here too.
