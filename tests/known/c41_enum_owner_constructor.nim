@@ -1,6 +1,5 @@
 ## A same-module managed owner can be returned by an ErrorCode-raising
 ## passive constructor. c42 also guards a reduced cross-module constructor.
-## flags: --path:src
 import std/[assertions, syncio]
 import zal_net/rt, zal_net/raw/io
 

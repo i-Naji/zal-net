@@ -1,5 +1,4 @@
 ## Reference exception payload is thread-local: interleaved suspending finally crashes on the pin.
-## flags: --path:src
 import std/[assertions, syncio]
 import zal_net/rt, zal_net/raw/io
 

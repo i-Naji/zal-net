@@ -22,7 +22,8 @@
 #
 # A directory can hold `tester.mode` with one word: `compile` (build only,
 # as for examples), `known` (compiler repros: never fails the run, reports
-# what happened) or `skip`.
+# what happened) or `skip`. Files under a `fixtures` directory are helpers,
+# never tests.
 #
 # `tests/tester.args` holds the flags every test of the repository gets.
 # `$NAME` in it is replaced from the environment, and a line starting with
@@ -129,6 +130,7 @@ proc collect(target: string; into: var seq[string]) =
     for entry in walkDirRec(path(target)):
       let file = $entry
       let name = extractFilename(file)
+      if file.contains("/fixtures/") or file.contains("\\fixtures\\"): continue
       if name.endsWith(".nim") and (name.startsWith("t") or modeOf(parentDir(file)) != mRun):
         found.add file
   except:
@@ -207,8 +209,14 @@ proc testOne(o: Options; c: var Counters; test: string; common: seq[string]) =
     # reported and never a failure of the libraries.
     var verdict = if compilerExit != 0: "rejected" else: "compiles"
     if compilerExit == 0:
-      let (_, code, timedOut) = run(exe, "1", min(o.timeoutS, KnownTimeoutS))
-      verdict = if timedOut: "hangs" elif code == 0: "passes" else: "fails at run time"
+      let (output, code, timedOut) = run(exe, "1", min(o.timeoutS, KnownTimeoutS))
+      # A repro prints `ok` last when the bug is gone; exit status 0 alone
+      # also covers the ones that only report what they saw.
+      verdict =
+        if timedOut: "hangs"
+        elif code != 0: "fails at run time"
+        elif output.strip().endsWith("ok"): "passes"
+        else: "wrong output"
     let was = readText(test.changeFileExt(".output")).strip()
     if o.overwrite:
       try: writeFile(test.changeFileExt(".output"), verdict & "\n")

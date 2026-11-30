@@ -1,5 +1,4 @@
 ## Enum ErrorCode survives interleaved raised failures and suspended finally cleanup.
-## flags: --path:src
 import std/[assertions, syncio]
 import zal_net/rt, zal_net/raw/io
 

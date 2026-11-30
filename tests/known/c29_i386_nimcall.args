@@ -1,0 +1,3 @@
+--cpu:i386
+--bits:32
+--cc:i686-w64-mingw32-clang
