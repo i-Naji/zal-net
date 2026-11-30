@@ -31,6 +31,16 @@ proc dataPtr*(a: openArray[byte]): pointer {.inline.} =
   if a.len == 0: result = addr emptyByte[0]
   else: result = cast[pointer](unsafeAddr a[0])
 
+proc writable*(p: var BytesPtr; n: int): var openArray[byte] {.inline.} =
+  ## `n` writable bytes at `p`, for storage that is not a seq or an array.
+  ## The view borrows the variable holding the address, so bind it first:
+  ## `var at = bytesPtr(p)`, then `recvInto(s, writable(at, n))`.
+  result = toOpenArray(p, 0, n - 1)
+
+proc readable*(p: BytesPtr; n: int): openArray[byte] {.inline.} =
+  ## `n` bytes at `p`, read only.
+  toOpenArray(p, 0, n - 1)
+
 proc view*(a: openArray[byte]): ByteView {.inline, establishesBorrow.} =
   ByteView(data: bytesPtr(dataPtr(a)), len: a.len)
 

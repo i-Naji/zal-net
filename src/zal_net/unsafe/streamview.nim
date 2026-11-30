@@ -7,14 +7,13 @@
 import zal_net/rt/time
 import zal_net/errors
 import zal_net/rt/cancel
-import zal_net/buffers
 export time, errors
 
 type
   StreamOps* = object
-    recv*: proc (ctx: pointer; buf: pointer; count: int; until: Deadline;
+    recv*: proc (ctx: pointer; buf: var openArray[byte]; until: Deadline;
                  tok: nil CancelToken): int {.nimcall, passive.}
-    send*: proc (ctx: pointer; buf: pointer; count: int; until: Deadline;
+    send*: proc (ctx: pointer; data: openArray[byte]; until: Deadline;
                  tok: nil CancelToken): int {.nimcall, passive.}
     shutdownWrite*: proc (ctx: pointer) {.nimcall.}
     interrupt*: proc (ctx: pointer) {.nimcall.}
@@ -29,37 +28,30 @@ proc unsafeBorrowStream*(context: pointer; ops: StreamOpsPtr): StreamView =
 
 proc isOpen*(s: StreamView): bool {.inline.} = s.ops != nil and s.context != nil
 
-proc recvInto*(s: StreamView; p: pointer; n: int; deadline = never;
+proc recvInto*(s: StreamView; buf: var openArray[byte]; deadline = never;
                tok: nil CancelToken = nil): int {.passive.} =
-  if n < 0: return InvalidInput
-  if n == 0: return 0
+  ## Up to `buf.len` bytes: how many, 0 at the end of the stream, <0 on an
+  ## error or timeout.
+  if buf.len == 0: return 0
   retain(tok)
   defer: release(tok)
   let table = s.ops
   let context = s.context
   if table == nil or context == nil: return ResourceClosed
   if cancelled(tok): return ECancelled
-  result = table.recv(context, p, n, deadline, tok)
+  result = table.recv(context, buf, deadline, tok)
 
-proc sendFrom*(s: StreamView; p: pointer; n: int; deadline = never;
+proc sendFrom*(s: StreamView; data: openArray[byte]; deadline = never;
                tok: nil CancelToken = nil): int {.passive.} =
-  if n < 0: return InvalidInput
-  if n == 0: return 0
+  ## Some of `data`, at least one byte: how many, <0 on an error or timeout.
+  if data.len == 0: return 0
   retain(tok)
   defer: release(tok)
   let table = s.ops
   let context = s.context
   if table == nil or context == nil: return ResourceClosed
   if cancelled(tok): return ECancelled
-  result = table.send(context, p, n, deadline, tok)
-
-template recvInto*(s: StreamView; buf: var openArray[byte]; deadline: Deadline = never;
-                   tok: nil CancelToken = nil): int =
-  recvInto(s, dataPtr(buf), buf.len, deadline, tok)
-
-template sendFrom*(s: StreamView; buf: openArray[byte]; deadline: Deadline = never;
-                   tok: nil CancelToken = nil): int =
-  sendFrom(s, dataPtr(buf), buf.len, deadline, tok)
+  result = table.send(context, data, deadline, tok)
 
 proc shutdownWrite*(s: StreamView) =
   let table = s.ops

@@ -259,6 +259,9 @@ proc fillRoom*(c: var Conn): int {.raises.} =
   if result == 0: raise FullError
 
 proc fillTarget*(c: var Conn): pointer {.inline.} = addr c.rbuf[c.rlen]
+proc fillWindow*(c: var Conn): var openArray[byte] {.inline.} =
+  ## The free end of the read buffer, for a layer's `recv`.
+  result = toOpenArray(c.rbuf, c.rlen, c.rbuf.len - 1)
 proc filled*(c: var Conn; n: int) {.inline.} = c.rlen += n
 
 template fill*(c: var Conn; dl: Deadline = never): int =
@@ -272,7 +275,7 @@ template fill*(c: var Conn; dl: Deadline = never): int =
     if table == nil or context == nil:
       fdRecvInline(c.nativeHandle, 0, fillTarget(c), room, budget(c, dl), got, nil, cancelToken(c))
     else:
-      got = table.recv(context, fillTarget(c), room, budget(c, dl), cancelToken(c))
+      got = table.recv(context, fillWindow(c), budget(c, dl), cancelToken(c))
     checkIo(got)
     filled(c, got)
     got
@@ -295,7 +298,7 @@ template read*(c: var Conn; dest: var openArray[byte]; dl: Deadline = never): in
       if table == nil or context == nil:
         fdRecvInline(c.nativeHandle, 0, addr dest[0], dest.len, budget(c, dl), got, nil, cancelToken(c))
       else:
-        got = table.recv(context, addr dest[0], dest.len, budget(c, dl), cancelToken(c))
+        got = table.recv(context, dest, budget(c, dl), cancelToken(c))
       checkIo(got)
     got
 
@@ -342,8 +345,8 @@ template writeBytes*(c: var Conn; start: pointer; count: int; dl: Deadline) =
         fdSendInline(c.nativeHandle, 0, cast[pointer](cast[uint](first) + uint(sent)),
                      total - sent, until, k, nil, cancelToken(c))
       else:
-        k = table.send(context, cast[pointer](cast[uint](first) + uint(sent)),
-                       total - sent, until, cancelToken(c))
+        k = table.send(context, readable(offset(bytesPtr(first), sent), total - sent),
+                       until, cancelToken(c))
       if k == 0: k = NoProgress
       checkIo(k)
       sent += k

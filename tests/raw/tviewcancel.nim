@@ -9,12 +9,12 @@ import zal_net/raw/tcp, zal_net/net/[address, dns, dial, endpoint, endpointdial,
 import zal_net/net/resolve as resolver
 
 proc tcpContext(ctx: pointer): TcpStreamPtr {.inline.} = cast[TcpStreamPtr](ctx)
-proc readTcp(ctx: pointer; buf: pointer; count: int; until: Deadline;
+proc readTcp(ctx: pointer; buf: var openArray[byte]; until: Deadline;
               tok: nil CancelToken): int {.nimcall, passive.} =
-  result = recvInto(tcpContext(ctx), buf, count, until, tok)
-proc writeTcp(ctx: pointer; buf: pointer; count: int; until: Deadline;
+  result = recvInto(tcpContext(ctx), buf, until, tok)
+proc writeTcp(ctx: pointer; data: openArray[byte]; until: Deadline;
                tok: nil CancelToken): int {.nimcall, passive.} =
-  result = sendFrom(tcpContext(ctx), buf, count, until, tok)
+  result = sendFrom(tcpContext(ctx), data, until, tok)
 proc endTcp(ctx: pointer) {.nimcall.} = shutdownWrite(tcpContext(ctx))
 proc interruptTcp(ctx: pointer) {.nimcall.} = interrupt(tcpContext(ctx))
 proc closeTcp(ctx: pointer): int {.nimcall, passive.} =
