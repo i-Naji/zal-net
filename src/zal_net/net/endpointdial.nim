@@ -33,7 +33,11 @@ template dialEndpointInline*(d: Endpoint; noDelay: bool; timeoutMs: int; outFd: 
       dn = resolveAsync(dHost, d.port, SOCK_STREAM, 0.cint,
                         resolveBuffer(dAddrs), endpointDeadline, endpointToken)
     dialInline(dAddrs, dn, noDelay, timeoutMs, outFd, endpointDeadline, endpointToken)
-    if outFd < 0 and dNamed and dn > 0: forgetHost(dHost, SOCK_STREAM, 0.cint)
+    # Forget the name only when its addresses failed, not when the dial
+    # was cancelled or ran out of time.
+    if outFd < 0 and dNamed and dn > 0 and not cancelled(endpointToken) and
+        not expired(endpointDeadline) and not stopping():
+      forgetHost(dHost, SOCK_STREAM, 0.cint)
     release(endpointToken)
 
 proc dialEndpoint*(d: Endpoint; noDelay = true; timeoutMs = 10_000;

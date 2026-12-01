@@ -67,3 +67,4 @@
 - A zero timeout means no limit everywhere: connecting raw TCP and Unix streams, `dialHost`, `dialEndpoint`, a `DirectDialer`, `waitConnect`, `readExact`, `parkReady` and its reads and writes, and a relay made with `newRelay(0)` no longer time out at once.
 - A resolved name keeps both address families when it has more than `MaxAddrs` addresses: families alternate before the list is cut, so a name with four or more AAAA records ahead of its A records still gets IPv4 tried.
 - A Unix-domain connect that finds the listener's backlog full (EAGAIN on Linux) retries until its deadline instead of reporting an unconnected socket as connected.
+- A direct dial or `dialEndpoint` that ends by a cancel, its deadline or a runtime stop keeps the name in the DNS cache; only a dial whose addresses all failed forgets it.

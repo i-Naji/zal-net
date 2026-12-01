@@ -98,7 +98,10 @@ proc directStream(context: pointer; destination: Endpoint; deadline: Deadline;
       result.code = if cancelled(tok): ECancelled else: outcome
     i = i + 1
   # A name whose every address refused may have moved: ask again next time.
-  if named: forgetHost(host, SOCK_STREAM, 0.cint)
+  # A dial cut short by a cancel, the deadline or a stop says nothing about
+  # the addresses.
+  if named and not cancelled(tok) and not expired(until) and not stopping():
+    forgetHost(host, SOCK_STREAM, 0.cint)
 
 proc dialer*(d: ptr DirectDialer): Dialer =
   ## `d` must stay where it is for as long as the dialer is used.
