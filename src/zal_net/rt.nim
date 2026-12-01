@@ -106,14 +106,13 @@ proc transientIo*(n: int): bool {.inline.} =
 
 proc touchIo*(activity: nil ptr int64) =
   if activity == nil: return
-  let a: ptr int64 = activity
   # Timeouts are in milliseconds. Round up so expiry is never early,
   # and publish at most once per millisecond instead of bouncing a shared
   # cache line between two pumps on every successful read/write.
   let now = (int64(monoNow()) div 1_000_000 + 1) * 1_000_000
-  var previous = atomicLoad(a[], moRelaxed)
+  var previous = atomicLoad(activity[], moRelaxed)
   while previous < now:
-    if atomicCompareExchange(a[], previous, now, moRelaxed, moRelaxed): break
+    if atomicCompareExchange(activity[], previous, now, moRelaxed, moRelaxed): break
 
 proc ioDeadline*(activity: nil ptr int64; timeoutMs: int): Deadline =
   if activity == nil: return afterMs(timeoutMs)

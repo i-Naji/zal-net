@@ -1,8 +1,6 @@
 ## Non-blocking system calls and the passive I/O procs built on them.
 ## Results: >0 bytes, 0 EOF, negative OS error, IoAgain when the kernel
-## would block. The regular procs are `noinline`: an installed Nimony
-## optimizer bug can drop the assignment of their result at passive call
-## sites.
+## would block.
 
 import zal_net/errors
 export IoAgain, AcceptAgain, AcceptBusy, AcceptClosed
@@ -104,7 +102,7 @@ when defined(linux):
   proc nnAcceptNb(fd: cint): cint {.importc: "nn_accept_nb".}
     ## accept4 with NONBLOCK|CLOEXEC, or accept + fcntl on kernels before 2.6.28
 
-proc acceptNow*(listenFd: cint): int {.noinline.} =
+proc acceptNow*(listenFd: cint): int =
   ## One non-blocking accept. >= 0 is a non-blocking descriptor; see
   ## AcceptAgain and AcceptBusy; other negative OS errors fail this attempt;
   ## AcceptClosed once `stopAccepting` or `closeListener` ran, or the
@@ -133,7 +131,7 @@ proc acceptNow*(listenFd: cint): int {.noinline.} =
     if err == 22 or err == 9 or err == ENotSock: return closedResult(listenFd)   # EINVAL, EBADF
     return -err
 
-proc readSome*(fd: cint; buf: pointer; len: int): int {.noinline.} =
+proc readSome*(fd: cint; buf: pointer; len: int): int =
   while true:
     if len < 0: return InvalidInput
     if len == 0: return 0
@@ -144,7 +142,7 @@ proc readSome*(fd: cint; buf: pointer; len: int): int {.noinline.} =
     if err == EAgain: return IoAgain
     return -err
 
-proc writeSome*(fd: cint; buf: pointer; len: int): int {.noinline.} =
+proc writeSome*(fd: cint; buf: pointer; len: int): int =
   ## Positive progress, zero for an empty write, IoAgain, or a negative error.
   while true:
     if len < 0: return InvalidInput
@@ -157,7 +155,7 @@ proc writeSome*(fd: cint; buf: pointer; len: int): int {.noinline.} =
     if err == EAgain: return IoAgain
     return -err
 
-proc readvSome*(fd: cint; iov: pointer; count: int): int {.noinline.} =
+proc readvSome*(fd: cint; iov: pointer; count: int): int =
   ## readSome over an iovec array.
   if count < 0: return InvalidInput
   if count == 0: return 0
@@ -169,7 +167,7 @@ proc readvSome*(fd: cint; iov: pointer; count: int): int {.noinline.} =
     if err == EAgain: return IoAgain
     return -err
 
-proc writevSome*(fd: cint; iov: pointer; count: int): int {.noinline.} =
+proc writevSome*(fd: cint; iov: pointer; count: int): int =
   ## writeSome over an iovec array.
   if count < 0: return InvalidInput
   if count == 0: return 0

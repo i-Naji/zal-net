@@ -246,11 +246,7 @@ proc fillRoom*(c: var Conn): int {.raises.} =
   ## the front first, then grows up to `MaxBuffered`. Exported for `fill`.
   if c.rpos > 0:
     let n = c.rlen - c.rpos
-    for i in 0 ..< n:
-      # Through a local: one element of a seq assigned from another is an
-      # alias of the same object, which the compiler refuses.
-      let b = c.rbuf[c.rpos + i]
-      c.rbuf[i] = b
+    if n > 0: moveMem(addr c.rbuf[0], addr c.rbuf[c.rpos], n)
     c.rlen = n
     c.rpos = 0
   if c.rbuf.len - c.rlen < ReadChunk and c.rbuf.len < MaxBuffered:
