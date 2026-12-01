@@ -9,6 +9,7 @@ import std/ticketlocks
 import std/stripes
 from std/rawthreads import getThreadId
 from zal_net/private/os import sleepUs, PollFd, PollIn, PollOut, sockPoll
+from zal_net/private/os import wakePair, wakeSignal, wakeDrain
 from zal_net/private/os import fdLimits
 from zal_net/private/sys/env import tasksFromEnv, MaxTasks
 import std/threadpool
@@ -56,10 +57,12 @@ const SliceMaxMs = 200
 const HangMaxMs = 50
 # A wrapper may still have completion work after its child releases admission.
 var gResuming: int
+var gResumed: int   # chains finished so far: the runner's sign of a busy pool
 var resumeAnchor = default(CoroutineBase)
 
 proc finishedResume(frame: ptr CoroutineBase): Continuation {.nimcall.} =
   discard atomicFetchSub(gResuming, 1, moAcquireRelease)
+  discard atomicFetchAdd(gResumed, 1, moRelaxed)
   result = default(Continuation)
 
 proc resumeChain(c: Continuation) {.passive.} =
@@ -88,6 +91,23 @@ proc grouped(c: Continuation): Continuation =
 
 var spawnTurn: int
 
+# The process runner sleeps in its I/O lane. A read end parked there wakes it
+# for a foreign thread's handoff or a stop request; writing the other end is
+# all a signal handler has to do.
+const RunnerIdleMs = 100
+const RunnerQuietTurns = 10
+var runnerEnds = [-1, -1]   # read, write
+var runnerArmed, runnerNudged: int
+var runnerAnchor = default(CoroutineBase)
+
+proc runnerWoke(frame: ptr CoroutineBase): Continuation {.nimcall.} =
+  atomicStore(runnerArmed, 0, moRelease)
+  result = default(Continuation)
+
+proc nudgeRunner() =
+  let w = cint(atomicLoad(runnerEnds[1], moAcquire))
+  if w >= 0 and atomicExchange(runnerNudged, 1, moAcquireRelease) == 0: wakeSignal(w)
+
 proc schedule(c: Continuation) =
   if isPoolWorker() or getThreadId() == entryThread:
     # A task parks on the lane of the worker that runs it and stays there, so
@@ -100,6 +120,7 @@ proc schedule(c: Continuation) =
     # Message handoff to the process runner. A foreign thread never polls a
     # standard lane or runs a passive I/O continuation through caller-runs.
     while not enqueueExternal(external, c): sleepUs(1000)
+    nudgeRunner()
 
 var gStopReq, gFinished, gActive: int
 var gWorkers: int
@@ -146,6 +167,13 @@ proc beInit*() =
   initIoRing()
   initParked()
   initWakes()
+  when not defined(windows):
+    if atomicLoad(runnerEnds[0], moAcquire) < 0:
+      var r, w = cint(-1)
+      if wakePair(r, w):
+        atomicStore(runnerEnds[0], int(r), moRelease)
+        atomicStore(runnerEnds[1], int(w), moRelease)
+    atomicStore(runnerArmed, 0, moRelease)
   var limit = tasksFromEnv("ZAL_TASKS")
   if limit == 0:
     var soft = 0
@@ -158,12 +186,15 @@ proc beStop*() =
   ## Signal-safe request. The process runner performs joining after tasks drain.
   closeServiceAdmission()
   atomicStore(gStopReq, 1, moSequentiallyConsistent)
+  nudgeRunner()
 
 proc beRun*() =
   ## The main thread alone services the standard foreign lane. Library-owned
   ## tasks retain an admission until their complete passive body has returned.
   var completions = default(array[16, IoCompletion])
   var swept = false
+  var quiet = 0
+  var seenResumed = 0
   while true:
     if not swept and beStopping():
       swept = true
@@ -175,11 +206,31 @@ proc beRun*() =
     gAdmission.release()
     if drained and joinProcessServices(): break
     if beStopping(): discard joinProcessServices()
+    # Arm before looking at the queue: a handoff that lands after the look
+    # finds the flag clear and writes the wake.
+    let wakeFd = cint(atomicLoad(runnerEnds[0], moAcquire))
+    let parks = not defined(windows) and gReactorWaits and wakeFd >= 0
+    if parks and atomicLoad(runnerArmed, moAcquire) == 0:
+      atomicStore(runnerNudged, 0, moRelease)
+      wakeDrain(wakeFd)
+      atomicStore(runnerArmed, 1, moRelease)
+      discard submitPollAdd(wakeFd, never, {evRead},
+                            Continuation(fn: runnerWoke, env: addr runnerAnchor))
     var incoming = default(array[64, Continuation])
     let count = dequeueExternal(external, incoming)
     for i in 0..<count: submit(grouped(incoming[i]))
-    discard pollCompletions(completions)
-    sleepUs(1000)
+    # Under load the runner keeps its millisecond turn; it sleeps in the lane
+    # only after the pool has been quiet for a while.
+    let resumed = atomicLoad(gResumed, moRelaxed)
+    if count > 0 or resumed != seenResumed: quiet = 0
+    else: inc quiet
+    seenResumed = resumed
+    if parks and quiet >= RunnerQuietTurns and not beStopping():
+      discard reactorPoll(RunnerIdleMs)
+      discard pollCompletions(completions)
+    else:
+      discard pollCompletions(completions)
+      sleepUs(1000)
   atomicStore(gWorkers, workerCount, moRelease)
   shutdown()
   closeWakePool()

@@ -63,3 +63,4 @@
 - Start each new task on the next worker in turn. A task stays with the worker it first parks on, so one accept loop no longer keeps every connection on one worker. A task dealt to a sleeping worker can start up to a millisecond late while the spawning worker stays busy.
 - Where idle workers cannot sleep in the reactor (macOS, Windows), run a resumed chain up to 128 steps before handing it back, as a single worker already did; the two-step handoff there cost a thread wake for every TLS record. Where they can (Linux io_uring) the handoff stays at two steps, or `-d:zalHandoffSteps=N`.
 - A `listen` or `listenUnix` that fails no longer keeps a reference to its stop token.
+- On Linux the process runner sleeps in its I/O lane once the pool has been quiet for ten milliseconds, instead of waking every millisecond; a handoff from a foreign thread or a stop request wakes it. An idle process uses a little over half the CPU it did.
