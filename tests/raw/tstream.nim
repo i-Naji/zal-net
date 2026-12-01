@@ -40,12 +40,17 @@ proc checkReadyFairness() {.passive.} =
   # accidentally hide a pump that never gives another task a turn.
   var source = ReadyStream(remaining: Total)
   var sink = default(ReadyStream)
-  var other = default(Event)
-  spawnTask markReady(addr other)
+  # New tasks are dealt round the workers: one for each puts one behind this
+  # pump, on its own worker.
+  var others = newSeq[Event](runtimeWorkers())
+  for i in 0 ..< others.len: spawnTask markReady(addr others[i])
   let copied = copy(addr source, addr sink, splice = false)
-  let observed = isSet(addr other)
-  while not isSet(addr other):
-    discard wait(addr other, never)
+  var observed = false
+  for i in 0 ..< others.len:
+    if isSet(addr others[i]): observed = true
+  for i in 0 ..< others.len:
+    while not isSet(addr others[i]):
+      discard wait(addr others[i], never)
   assert copied.bytes == Total and copied.error == 0
   assert observed, "continuously ready copy starved the queued task"
   echo "PASS continuously ready copy gave queued work a turn before EOF"

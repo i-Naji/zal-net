@@ -50,6 +50,7 @@ proc prepareRoot(root: var CoroutineBase; completion: Continuation) {.sync.} =
     root.caller = completion
 
 const ResumeSteps = 128
+const HandoffSteps {.intdefine: "zalHandoffSteps".} = 2
 const SliceMs = 10
 const SliceMaxMs = 200
 const HangMaxMs = 50
@@ -66,12 +67,14 @@ proc resumeChain(c: Continuation) {.passive.} =
   # control to the pool and limit stack growth in generated passive loops.
   var pending = c
   var steps = 0
-  # Shared pools need frequent readiness turns under concurrent load.
-  let budget = if workerCount == 1: ResumeSteps else: 2
+  # Handing a chain back lets an idle worker take it. Where idle workers
+  # sleep in the reactor that is cheap and spreads the load; where they nap
+  # and poll, every handoff is stolen at once and the chain ping-pongs.
+  let limit = if workerCount == 1 or not gReactorWaits: ResumeSteps else: HandoffSteps
   while pending.fn != nil:
     pending = advance(pending)
     inc steps
-    if pending.fn != nil and steps == budget:
+    if pending.fn != nil and steps == limit:
       let resume = delay()
       if isPoolWorker(): submit(resume)
       else: discard submitNop(never, resume)
@@ -83,9 +86,16 @@ proc grouped(c: Continuation): Continuation =
   result = delay(resumeChain(c))
   result.env[].caller = Continuation(fn: finishedResume, env: addr resumeAnchor)
 
+var spawnTurn: int
+
 proc schedule(c: Continuation) =
   if isPoolWorker() or getThreadId() == entryThread:
-    submit(grouped(c))
+    # A task parks on the lane of the worker that runs it and stays there, so
+    # where it starts decides where it lives: deal new tasks round the workers.
+    if workerCount > 1:
+      submit(grouped(c), atomicFetchAdd(spawnTurn, 1, moRelaxed) and 0x7FFF_FFFF)
+    else:
+      submit(grouped(c))
   else:
     # Message handoff to the process runner. A foreign thread never polls a
     # standard lane or runs a passive I/O continuation through caller-runs.
