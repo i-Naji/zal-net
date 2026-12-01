@@ -23,6 +23,12 @@ new goldens. Windows uses `scripts/test.ps1` with the same choices;
 `-Flags -d:nimIoringWsaPoll` selects its fallback.
 Tests and compiler caches stay in ignored `build/` directories.
 
+`bench/run.sh` builds and runs the benches with `-d:release`, `RUNS` times at
+each of `WORKERS`: `loopback` (one 64-byte echo connection), `bulk` (the same
+with 64 KiB writes), `connections` (32 echo connections at once), `dial`
+(connections per second, one after another) and `idle` (CPU time of 1000
+idle readers over 3 seconds). `bench/run-udp.sh` runs the UDP bench, one datagram at a time and batched.
+
 ## Two imports
 
 `import zal_net` is for programs: `Conn` and `Listener` for TCP and
