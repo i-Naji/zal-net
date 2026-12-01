@@ -44,10 +44,6 @@ proc readable*(p: BytesPtr; n: int): openArray[byte] {.inline.} =
 proc view*(a: openArray[byte]): ByteView {.inline, establishesBorrow.} =
   ByteView(data: bytesPtr(dataPtr(a)), len: a.len)
 
-proc mutableWindow*(buffer: var openArray[byte]): openArray[byte] {.inline, establishesBorrow.} =
-  ## Borrow writable bytes; keep the source alive without resizing it.
-  buffer
-
 proc offsetOrNil*(p: nil pointer; n: int): nil pointer {.inline.} =
   ## FFI buffers such as iovec permit nil. Preserve it; a non-nil address must
   ## still point within the caller's live allocation after advancing by n.

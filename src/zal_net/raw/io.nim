@@ -183,9 +183,6 @@ proc writevSome*(fd: cint; iov: pointer; count: int): int =
 proc sleepMs*(ms: int) {.passive.} =
   parkUntil(afterMs(ms))
 
-proc yieldTask*() {.passive.} =
-  yieldNow()
-
 proc waitAccept*(listenFd: cint): int {.passive.} =
   ## Next accepted, non-blocking descriptor. Descriptor exhaustion backs
   ## off instead of spinning on a listener that stays readable.
@@ -221,23 +218,6 @@ proc waitRead*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
     parkReady(fd, {evRead}, activity, timeoutMs, res)
     if res <= 0: return (if res < 0: res else: -1)
 
-proc waitWrite*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
-                activity: nil ptr int64 = nil): int {.passive.} =
-  ## One write of up to `len` bytes, parking while the send buffer is full.
-  ## `timeoutMs` is the idle limit, as for `waitRead` (0: none).
-  result = -1
-  if len < 0: return InvalidInput
-  if len == 0: return 0
-  var res = 0
-  while true:
-    let n = writeSome(fd, buf, len)
-    if n > 0:
-      touchIo(activity)
-      return n
-    if n != IoAgain: return n
-    parkReady(fd, {evWrite}, activity, timeoutMs, res)
-    if res <= 0: return (if res < 0: res else: -1)
-
 proc connectError(fd: cint): int =
   var err: cint = 0
   var elen = cuint(sizeof(err))
@@ -261,43 +241,6 @@ proc connectResult*(fd: cint): int =
   let finalError = connectError(fd)
   result = if finalError != 0: finalError else: 1
 
-template parkConnect*(fd: cint; deadline: Deadline; ok: var bool) =
-  ## Park until a started connect finishes: `ok` when it connected. A wake
-  ## that comes before the connect finished (a stale one: some parks resume
-  ## by descriptor number) is waited through, a few times at most (a socket
-  ## shut down while connecting would wake every time).
-  block:
-    ok = false
-    var pcMask = 0
-    var pcWakes = 0
-    while pcWakes < 8:
-      parkPoll(fd, {evWrite}, deadline, pcMask)
-      if pcMask <= 0: break
-      let pcState = connectResult(fd)
-      if pcState != 0:
-        ok = pcState > 0
-        break
-      pcWakes = pcWakes + 1
-
-proc waitConnect*(fd: cint; timeoutMs = 10_000): int {.passive.} =
-  ## Caller already started a non-blocking connect: 0 once it connected,
-  ## -1 when it was refused or did not finish in time (`timeoutMs` 0: no
-  ## limit).
-  var ok = false
-  parkConnect(fd, limit(timeoutMs, never), ok)
-  result = if ok: 0 else: -1
-
-proc shutdownConn*(fd: cint) =
-  if fd < 0: return
-  closeFd(fd)
-
-proc readAvail*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
-                activity: nil ptr int64 = nil): int {.passive.} =
-  ## Pull what the kernel already has, and park only when the socket stays
-  ## empty.
-  result = waitRead(fd, buf, len, timeoutMs, activity)
-  if result < 0: result = -1
-
 proc writeAll*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
                activity: nil ptr int64 = nil): bool {.passive.} =
   ## All `len` bytes; `timeoutMs` is the idle limit, as for `waitRead`.
@@ -314,13 +257,6 @@ proc writeAll*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
       if res <= 0: return false
     else:
       return false
-
-proc writeCopy*(fd: cint; data: string): bool {.passive.} =
-  ## The string lives in this frame for the duration of the call.
-  result = true
-  var bytes = data
-  if bytes.len > 0:
-    result = writeAll(fd, cast[pointer](bytes.toCString), bytes.len)
 
 proc readExactUntil*(fd: cint; buf: pointer; len: int; deadline: Deadline): bool {.passive.} =
   ## Exactly `len` bytes, never more: bytes after them stay in the socket.

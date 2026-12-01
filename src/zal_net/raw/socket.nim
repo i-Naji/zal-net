@@ -89,8 +89,6 @@ proc setV6only*(fd: cint; on: cint) =
 
 proc setNonblock*(fd: cint) = discard sockSetNonblock(fd, true)
 
-proc setBlocking*(fd: cint) = discard sockSetNonblock(fd, false)
-
 proc openPair*(): (cint, cint) =
   ## Connected byte pipe. Both ends are non-blocking.
   result = (-1.cint, -1.cint)
@@ -159,9 +157,6 @@ proc installStopHandlers*() =
     sa.sa_handler = onStopSignal
     discard sigaction(SIGTERM, addr sa, nil)
     discard sigaction(SIGINT, addr sa, nil)
-
-proc interruptSocket*(fd: cint) =
-  if fd >= 0: discard shutdownRaw(fd, 2.cint)
 
 proc shutdownWrite*(fd: cint) =
   if fd >= 0: discard shutdownRaw(fd, SHUT_WR)

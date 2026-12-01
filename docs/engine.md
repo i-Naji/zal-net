@@ -88,7 +88,7 @@ frame:
 | `dialEndpointInline` | resolution and connection under one budget |
 | `fillTo`, `sendAll` | a relay direction filled to a length; a buffer sent |
 
-`fdRecv`, `fdSend`, `fdReadExactly`, `fdWriteAll`, `waitRead`, `waitWrite` and
+`fdRecv`, `fdSend`, `fdReadExactly`, `fdWriteAll`, `waitRead`, `writeAll` and
 `dialEndpoint` are passive procs that do the same, with a frame per call.
 
 A wait that runs per read or per write stays in the caller's frame. A passive

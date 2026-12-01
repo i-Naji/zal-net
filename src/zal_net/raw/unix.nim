@@ -54,11 +54,6 @@ func fd(s: UnixStreamPtr): cint {.inline.} = handle(s.socket)
 func fd(l: UnixListener): cint {.inline.} = handle(l.socket)
 func fd(u: UnixDatagram): cint {.inline.} = handle(u.socket)
 
-proc takeUnix*(s: UnixStreamPtr): UnixStream =
-  ## Transfer only while no operation borrows this stream.
-  result = s[]
-  s.socket = default(SocketOwner)
-
 proc adoptUnix*(s: UnixStreamPtr; descriptor: var cint; timeoutMs = DefaultTimeoutMs): bool =
   if fd(s) >= 0 or descriptor < 0: return false
   s.socket = ownedSocket(descriptor)
@@ -142,13 +137,6 @@ template connectUnix*(path: string; timeoutMs = 10_000;
     var owner = default(UnixStream)
     discard connectUnixInto(addr owner, name, timeoutMs, streamTimeoutMs, deadline, stop)
     owner
-
-proc takeUnixListener*(listener: UnixListenerPtr): UnixListener =
-  ## Transfer only with no raw accept/serve operation borrowing this listener.
-  result = listener[]
-  listener.socket = default(SocketOwner)
-  listener.path = ""
-  listener.error = ""
 
 proc listenUnixInto*(owner: UnixListenerPtr; path: string; backlog = 1024): int =
   ## Open a closed stable owner. Failure preserves its fields and native errors.
