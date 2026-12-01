@@ -89,8 +89,9 @@ proc release*(t: nil CancelToken) =
     release(parent.lock)
     if not last: return
     when defined(zalCancelRaceProbe):
-      let probe = onFinalChildRelease
-      if probe != nil: probe(parent)
+      {.cast(assumeSync).}:
+        let probe = onFinalChildRelease
+        if probe != nil: probe(parent)
     release(parent)
   elif atomicFetchSub(t.refs, 1, moAcquireRelease) != 1:
     return

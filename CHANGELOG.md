@@ -72,3 +72,4 @@
 - Every waiting parameter is `deadline` and then `stop`: the `Conn` operations no longer say `dl`, the raw owners, `StreamOps` and the runtime waits no longer say `tok`, `until` or `d`, and raw `connectInto`, `connect`, `connectUnixInto` and `connectUnix` take the deadline before the token.
 - Removed exports nothing used: `shutdownConn`, `readAvail`, `writeCopy`, `waitConnect`, `waitWrite`, `yieldTask` and `parkConnect` from `raw/io`, `interruptSocket` and `setBlocking` from `raw/socket`, `mutableWindow` from `buffers`, and `takeUnix` and `takeUnixListener` from `raw/unix`.
 - Every listener defaults to a backlog of `DefaultBacklog` (4096); `Conn` and the raw TCP and Unix listeners used to ask for 1024.
+- `-d:zalCancelRaceProbe` compiles again, and `tests/runtime/tcancelrelease` builds with it.

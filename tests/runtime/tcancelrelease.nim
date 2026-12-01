@@ -1,16 +1,20 @@
-## Deterministic final-release/cancel interleaving; check_cancel_release.py
-## also runs this with an isolated reproduction of the old release ordering.
+{.feature: "assumeSync".}
+## Deterministic final-release/cancel interleaving: the parent is cancelled
+## after its last child dropped its final reference, before the parent is
+## released. Built with -d:zalCancelRaceProbe (tcancelrelease.args).
 import std/[assertions, syncio]
 import zal_net/private/core/cancelstate
 
 proc cancelParent(parent: CancelToken) {.nimcall.} =
-  onFinalChildRelease = nil
+  {.cast(assumeSync).}:
+    onFinalChildRelease = nil
   cancel(parent)
 
 let before = liveCancelTokens()
 let parent = newCancelToken()
 let child = newCancelToken(parent)
-onFinalChildRelease = cancelParent
+{.cast(assumeSync).}:
+  onFinalChildRelease = cancelParent
 release(child)
 assert cancelled(parent)
 release(parent)
