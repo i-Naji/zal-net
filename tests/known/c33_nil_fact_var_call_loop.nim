@@ -1,4 +1,4 @@
-## A nil fact about an immutable parameter, established before a loop, is lost inside the loop after a call with a `var` argument ("cannot prove expression is not nil: a"). Workaround: bind the narrowed value to a not-nil local (`let a: ptr int64 = activity`, rt.nim `touchIo`).
+## A nil fact about an immutable parameter, established before a loop, is lost inside the loop after a call with a `var` argument ("cannot prove expression is not nil: a"). Fixed; kept as a guard.
 import std/syncio
 import std/atomics
 
