@@ -87,7 +87,9 @@ proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
                       streamTimeoutMs = DefaultTimeoutMs;
                       tok: nil CancelToken = nil; deadline = never): int {.passive.} =
   ## Open a closed stable owner; failure preserves it and its timeout setting.
-  ## `timeoutMs` bounds the connect within `deadline` (0: no limit).
+  ## `timeoutMs` bounds the connect within `deadline` (0: no limit). A
+  ## listener whose backlog is full (EAGAIN on Linux) is asked again until
+  ## then.
   if isOpen(stream[]): return ResourceBusy
   retain(tok)
   defer: release(tok)
@@ -100,9 +102,23 @@ proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
   let fd = sockSocket(AfUnix, SOCK_STREAM, 0)
   if fd < 0: return -int(osLastError())
   setNonblock(fd)
-  if sockConnect(fd, unsafeAddr a.raw.ss, a.raw.len) != 0:
+  var backoffMs = 1
+  while sockConnect(fd, unsafeAddr a.raw.ss, a.raw.len) != 0:
     let err = int(osLastError())
-    if err != EInProgress and err != EAgain:
+    if err == EAgain:
+      # Linux: the listener's backlog is full and this socket is not
+      # connecting. Ask again shortly, until the deadline.
+      let gaveUp = if cancelled(tok): ECancelled
+                   elif stopping(): ResourceClosed
+                   elif expired(endAt): IoTimedOut
+                   else: 0
+      if gaveUp != 0:
+        discard closeRaw(fd)
+        return gaveUp
+      parkUntil(earlier(endAt, afterMs(backoffMs)))
+      backoffMs = min(backoffMs * 2, 50)
+      continue
+    if err != EInProgress:
       discard closeRaw(fd)
       return -err
     var code = 0
@@ -110,6 +126,7 @@ proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
     if code != 0:
       closeFd(fd)
       return code
+    break
   if cancelled(tok) or stopping():
     closeFd(fd)
     return (if cancelled(tok): ECancelled else: ResourceClosed)
