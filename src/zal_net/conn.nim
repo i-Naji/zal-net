@@ -402,8 +402,8 @@ proc listen*(port: uint16; host = ""; backlog = 1024; stop: nil CancelToken = ni
   ## token that ends those.
   result = Listener(raw: default(rawtcp.TcpListener), local: default(rawunix.UnixListener),
                     isLocal: false, stop: stop, drain: nil, noDelay: noDelay)
-  retain(stop)
   checkIo(listenInto(addr result.raw, port, host, backlog, noDelay, reusePort))
+  retain(stop)
 
 proc connectUnix*(path: string; dl: Deadline = never;
                   stop: nil CancelToken = nil): Conn {.passive, raises.} =
@@ -418,8 +418,8 @@ proc listenUnix*(path: string; backlog = 1024; stop: nil CancelToken = nil): Lis
   ## replaced, a live one is refused, and `close` removes the file.
   result = Listener(raw: default(rawtcp.TcpListener), local: default(rawunix.UnixListener),
                     isLocal: true, stop: stop, drain: nil, noDelay: false)
-  retain(stop)
   checkIo(listenUnixInto(addr result.local, path, backlog))
+  retain(stop)
 
 proc port*(l: Listener): uint16 {.inline.} = rawtcp.port(l.raw)
 
