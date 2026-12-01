@@ -52,13 +52,13 @@ proc main() {.passive.} =
                                             text("tests/data/leaf.key"))
       when defined(benchResume):
         tls.keepSessions(clientSetup)
-        assert tls.issueTickets(serverSetup)
+        assert tls.issueTickets(serverSetup), "server: cannot issue session tickets"
     else:
       let clientSetup = false
       let serverSetup = false
     var listener = listen(0, "127.0.0.1")
     let server = Server()
-    assert trySpawnTask(answer(addr listener, serverSetup, server))
+    assert trySpawnTask(answer(addr listener, serverSetup, server)), "cannot start the server task"
     var samples = newSeq[int64](Dials)
     var one = newSeq[byte](1)
     let started = monoNow()
@@ -68,14 +68,14 @@ proc main() {.passive.} =
       when defined(benchTls):
         c.secure(clientSetup, "test.example", afterMs(30000))
       c.write(one, afterMs(30000))
-      assert c.read(one, afterMs(30000)) == 1
+      assert c.read(one, afterMs(30000)) == 1, "dial " & $i & ": no reply"
       samples[i] = int64(monoNow()) - int64(before)
       c.shutdownWrite()
       discard c.read(one, afterMs(30000))
       close c
     let elapsed = int64(monoNow()) - int64(started)
-    assert wait(addr server.done, afterMs(30000)) == wrReady
-    assert server.error == Success
+    assert wait(addr server.done, afterMs(30000)) == wrReady, "server: not done after 30 s"
+    assert server.error == Success, "server: " & $server.error
     close listener
     samples.sort()
     echo "protocol=", Protocol, " workers=", runtimeWorkers(), " dials=", Dials,

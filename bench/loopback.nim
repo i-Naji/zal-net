@@ -28,7 +28,7 @@ proc main() {.passive.} =
   try:
     var listener = listen(0, "127.0.0.1")
     let context = Context()
-    assert trySpawnTask(echoPeer(addr listener, context))
+    assert trySpawnTask(echoPeer(addr listener, context)), "cannot start the echo task"
     var c = connect("127.0.0.1", listener.port, afterMs(5000))
     var payload = newSeq[byte](Size)
     var reply = newSeq[byte](Size)
@@ -41,14 +41,14 @@ proc main() {.passive.} =
       var received = 0
       while received < Size:
         let count = c.read(reply.toOpenArray(received, Size - 1), afterMs(5000))
-        assert count > 0
+        assert count > 0, "the echo ended in round " & $round
         received += count
       samples[round] = int64(monoNow()) - int64(before)
-      assert reply == payload
+      assert reply == payload, "wrong echo in round " & $round
     let elapsed = int64(monoNow()) - int64(started)
     close c
-    assert wait(addr context.done, afterMs(5000)) == wrReady
-    assert context.error == Success
+    assert wait(addr context.done, afterMs(5000)) == wrReady, "echo peer: not done after 5 s"
+    assert context.error == Success, "echo peer: " & $context.error
     close listener
     samples.sort()
     echo "workers=", runtimeWorkers(), " bytes=", Size, " rounds=", Rounds,

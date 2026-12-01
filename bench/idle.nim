@@ -39,7 +39,7 @@ proc hold(accepted: sink Conn) {.passive.} =
   when defined(rawIdle):
     var s = default(rawtcp.TcpStream)
     var fd = releaseDescriptor(c)
-    assert adoptTcp(addr s, fd, 0)
+    assert adoptTcp(addr s, fd, 0), "cannot adopt an accepted socket"
     discard recvInto(addr s, buffer, never)
   else:
     try: discard c.read(buffer)
@@ -49,7 +49,7 @@ proc acceptAll(listener: ptr Listener; shared: Shared) {.passive.} =
   try:
     for i in 0..<Connections:
       var c = accept(listener[], afterMs(30000))
-      assert trySpawnTask(hold(c))
+      assert trySpawnTask(hold(c)), "accept " & $i & ": cannot start a reader"
   except ErrorCode as error: shared.error = error
   setEvent(addr shared.accepted)
 
@@ -57,12 +57,12 @@ proc main() {.passive.} =
   try:
     var listener = listen(0, "127.0.0.1")
     let shared = Shared()
-    assert trySpawnTask(acceptAll(addr listener, shared))
+    assert trySpawnTask(acceptAll(addr listener, shared)), "cannot start the accept task"
     var clients: seq[Conn] = @[]
     for i in 0..<Connections:
       clients.add connect("127.0.0.1", listener.port, afterMs(30000))
-    assert wait(addr shared.accepted, afterMs(30000)) == wrReady
-    assert shared.error == Success
+    assert wait(addr shared.accepted, afterMs(30000)) == wrReady, "accept: not done after 30 s"
+    assert shared.error == Success, "accept: " & $shared.error
     discard wait(addr shared.never, afterMs(1000))
     let before = used()
     discard wait(addr shared.never, afterMs(Seconds * 1000))
