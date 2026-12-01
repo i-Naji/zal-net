@@ -22,7 +22,7 @@ proc main() {.passive.} =
   let acceptToken = newCancelToken()
   var acceptDone = default(Event)
   scheduleCancel(acceptToken, addr acceptDone)
-  var rejected = accept(listener, tok = acceptToken, deadline = afterMs(2000))
+  var rejected = accept(listener, stop = acceptToken, deadline = afterMs(2000))
   assert not rejected.isOpen, "tiocancel check 26"
   assert wait(addr acceptDone, afterMs(2000)) == wrReady, "tiocancel check 27"
   release(acceptToken)
@@ -51,11 +51,11 @@ proc main() {.passive.} =
   cancel(cancelledToken)
   var payload = [42'u8]
   assert sendFrom(addr client, payload) == 1, "tiocancel check 53"
-  assert recvInto(addr server, bytes, tok = cancelledToken) == ECancelled, "tiocancel check 54"
-  assert sendFrom(addr server, payload, tok = cancelledToken) == ECancelled, "tiocancel check 55"
+  assert recvInto(addr server, bytes, stop = cancelledToken) == ECancelled, "tiocancel check 54"
+  assert sendFrom(addr server, payload, stop = cancelledToken) == ECancelled, "tiocancel check 55"
   assert recvInto(addr server, bytes) == 1 and bytes[0] == 42, "tiocancel check 56"
-  assert not connect("localhost", listener.port, tok = cancelledToken).isOpen, "tiocancel check 57"
-  assert not connect(initSocketAddress(loopback4(), listener.port), tok = cancelledToken).isOpen, "tiocancel check 58"
+  assert not connect("localhost", listener.port, stop = cancelledToken).isOpen, "tiocancel check 57"
+  assert not connect(initSocketAddress(loopback4(), listener.port), stop = cancelledToken).isOpen, "tiocancel check 58"
   release(cancelledToken)
 
   # An empty byte window never performs I/O, including under cancellation.
@@ -107,11 +107,11 @@ proc main() {.passive.} =
 
   let stoppedUdp = newCancelToken()
   cancel(stoppedUdp)
-  assert sendTo(sender, empty, destination, tok = stoppedUdp) == ECancelled, "UDP cancellation check 118"
-  assert recvFrom(receiver, empty, source, tok = stoppedUdp) == ECancelled, "UDP cancellation check 119"
-  assert recvFrom(receiver, bytes, info, tok = stoppedUdp) == ECancelled, "UDP cancellation check 120"
-  assert sendWithSource(sender, one, destination, loopback4(), tok = stoppedUdp) == ECancelled, "UDP cancellation check 121"
-  assert not connectUdp("localhost", port(destination), tok = stoppedUdp).isOpen, "UDP cancellation check 122"
+  assert sendTo(sender, empty, destination, stop = stoppedUdp) == ECancelled, "UDP cancellation check 118"
+  assert recvFrom(receiver, empty, source, stop = stoppedUdp) == ECancelled, "UDP cancellation check 119"
+  assert recvFrom(receiver, bytes, info, stop = stoppedUdp) == ECancelled, "UDP cancellation check 120"
+  assert sendWithSource(sender, one, destination, loopback4(), stop = stoppedUdp) == ECancelled, "UDP cancellation check 121"
+  assert not connectUdp("localhost", port(destination), stop = stoppedUdp).isOpen, "UDP cancellation check 122"
   release(stoppedUdp)
 
   var connected = connectUdp(destination)

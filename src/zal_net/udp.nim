@@ -108,10 +108,10 @@ func cancelToken*(u: UdpSocket): nil CancelToken {.inline.} = u.stop
   ## notices at its next poll, at most 200 ms later, and the descriptor stays
   ## open until `close`.
 
-proc budget*(u: UdpSocket; dl: Deadline): Deadline {.inline.} =
+proc budget*(u: UdpSocket; deadline: Deadline): Deadline {.inline.} =
   ## The deadline an operation runs under: the socket's, or a tighter one
   ## from the caller. A caller cannot widen it.
-  earlier(u.deadline, dl)
+  earlier(u.deadline, deadline)
 
 proc renew*(u: var UdpSocket; deadline: Deadline) {.inline.} =
   ## Start a fresh standing budget. A long-lived socket serves many
@@ -165,14 +165,15 @@ proc connect*(u: var UdpSocket; peer: SocketAddress) {.raises.} =
   checkIo(connectTo(u.fd, u.family, peer))
 
 proc connect*(u: var UdpSocket; host: string; port: uint16;
-              dl: Deadline = never) {.passive, raises.} =
+              deadline: Deadline = never) {.passive, raises.} =
   ## Resolve `host` and make the first of its addresses that the socket takes
-  ## the default peer. `dl` bounds the lookup. Connecting sends nothing, so a
-  ## peer that is not listening shows up later, as an error from a receive.
+  ## the default peer. `deadline` bounds the lookup. Connecting sends nothing,
+  ## so a peer that is not listening shows up later, as an error from a
+  ## receive.
   var found = default(array[MaxAddrs, SockAddrBuf])
   let wanted = if u.family == AF_INET: AF_INET else: 0.cint
   let count = resolveAsync(host, port, SOCK_DGRAM, wanted, resolveBuffer(found),
-                           budget(u, dl), u.stop)
+                           budget(u, deadline), u.stop)
   checkIo(count)
   if count == 0: checkIo(DnsNoAddresses)
   var firstError = 0
@@ -198,39 +199,39 @@ proc checkSent(sent, total: int) {.raises.} =
   if sent != total: failIo(NoProgress)
 
 template recvFrom*(u: var UdpSocket; dest: var openArray[byte]; peer: var SocketAddress;
-                   dl: Deadline = never): int =
+                   deadline: Deadline = never): int =
   ## One datagram into `dest` and its sender into `peer`, the address a reply
   ## goes to. Answers the datagram's length, cut to `dest.len`.
   block:
     let got = udpRecvFrom(nativeHandle(u), NoIdleLimitMs, dataPtr(dest), dest.len,
-                          addr peer, budget(u, dl), cancellation(u))
+                          addr peer, budget(u, deadline), cancellation(u))
     checkIo(got)
     got
 
 template sendTo*(u: var UdpSocket; data: openArray[byte]; to: SocketAddress;
-                 dl: Deadline = never) =
+                 deadline: Deadline = never) =
   ## `data` as one datagram to `to`, all of it or a raise. An IPv4 `to` on a
   ## dual-stack socket is mapped here, so the caller need not know the
   ## socket's family.
   block:
     let bytes: openArray[byte] = data
     checkSent(udpSendTo(nativeHandle(u), socketFamily(u), NoIdleLimitMs, dataPtr(bytes),
-                        bytes.len, to, budget(u, dl), cancellation(u)), bytes.len)
+                        bytes.len, to, budget(u, deadline), cancellation(u)), bytes.len)
 
-template recv*(u: var UdpSocket; dest: var openArray[byte]; dl: Deadline = never): int =
+template recv*(u: var UdpSocket; dest: var openArray[byte]; deadline: Deadline = never): int =
   ## One datagram from the connected peer into `dest`: its length, cut to
   ## `dest.len`. recvfrom(2) without a source is recv(2), so this shares
   ## `recvFrom`'s loop.
   block:
     let got = udpRecvFrom(nativeHandle(u), NoIdleLimitMs, dataPtr(dest), dest.len,
-                          nil, budget(u, dl), cancellation(u))
+                          nil, budget(u, deadline), cancellation(u))
     checkIo(got)
     got
 
-template send*(u: var UdpSocket; data: openArray[byte]; dl: Deadline = never) =
+template send*(u: var UdpSocket; data: openArray[byte]; deadline: Deadline = never) =
   ## `data` as one datagram to the connected peer, all of it or a raise. It
   ## needs its own loop: BSD refuses an address on a connected socket.
   block:
     let bytes: openArray[byte] = data
     checkSent(udpSendInline(nativeHandle(u), NoIdleLimitMs, dataPtr(bytes), bytes.len,
-                            budget(u, dl), cancellation(u)), bytes.len)
+                            budget(u, deadline), cancellation(u)), bytes.len)

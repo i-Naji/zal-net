@@ -72,22 +72,22 @@ proc main() {.passive.} =
 
   let stopped = newCancelToken()
   cancel(stopped)
-  assert recvInto(view, empty, tok = stopped) == 0, "view cancellation check 62"
-  assert sendFrom(view, empty, tok = stopped) == 0, "view cancellation check 63"
-  assert sendFrom(view, bytes, tok = stopped) == ECancelled, "view cancellation check 64"
-  assert recvInto(view, bytes, tok = stopped) == ECancelled, "view cancellation check 65"
+  assert recvInto(view, empty, stop = stopped) == 0, "view cancellation check 62"
+  assert sendFrom(view, empty, stop = stopped) == 0, "view cancellation check 63"
+  assert sendFrom(view, bytes, stop = stopped) == ECancelled, "view cancellation check 64"
+  assert recvInto(view, bytes, stop = stopped) == ECancelled, "view cancellation check 65"
   var addrs = default(array[MaxAddrs, SockAddrBuf])
   assert resolveAsync("127.0.0.1", listener.port, SOCK_STREAM, 0.cint,
-                      resolveBuffer(addrs), tok = stopped) == ECancelled, "view cancellation check 67"
-  assert resolver.resolve4("127.0.0.1", listener.port, tok = stopped).len == 0, "view cancellation check 69"
-  assert resolver.resolve6("::1", listener.port, tok = stopped).len == 0, "view cancellation check 70"
-  assert dialHost("localhost", listener.port, tok = stopped) == -1, "view cancellation check 71"
-  assert dialTcp("127.0.0.1", listener.port, tok = stopped) == -1, "view cancellation check 72"
+                      resolveBuffer(addrs), stop = stopped) == ECancelled, "view cancellation check 67"
+  assert resolver.resolve4("127.0.0.1", listener.port, stop = stopped).len == 0, "view cancellation check 69"
+  assert resolver.resolve6("::1", listener.port, stop = stopped).len == 0, "view cancellation check 70"
+  assert dialHost("localhost", listener.port, stop = stopped) == -1, "view cancellation check 71"
+  assert dialTcp("127.0.0.1", listener.port, stop = stopped) == -1, "view cancellation check 72"
   var destination = default(Endpoint)
   assert setIp(destination, [127'u8, 0, 0, 1], listener.port), "view cancellation check 74"
-  assert dialEndpoint(destination, tok = stopped) == -1, "view cancellation check 75"
+  assert dialEndpoint(destination, stop = stopped) == -1, "view cancellation check 75"
   var fd = -1.cint
-  dialEndpointInline(destination, true, 2000, fd, tok = stopped)
+  dialEndpointInline(destination, true, 2000, fd, stop = stopped)
   assert fd == -1, "view cancellation check 78"
   release(stopped)
   close(addr client)

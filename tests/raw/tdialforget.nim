@@ -47,7 +47,7 @@ proc main() {.passive.} =
   assert dialEndpoint(endpoint("localhost", port), deadline=afterMs(150)) < 0
   let again = newCancelToken()
   assert trySpawnTask(cancelSoon(again))
-  assert dialEndpoint(endpoint("localhost", port), tok=again) < 0
+  assert dialEndpoint(endpoint("localhost", port), stop=again) < 0
   release again
 
   stopBlockingPool()

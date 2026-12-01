@@ -100,22 +100,22 @@ proc port*(l: TcpListener): uint16 {.inline.} = port(l.local)
 
 # -------------------------------------------------------------- primitives
 
-proc recvInto*(s: TcpStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+proc recvInto*(s: TcpStreamPtr; buf: var openArray[byte]; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Up to `buf.len` bytes: how many, 0 at EOF, <0 on an error or timeout.
-  result = fdRecv(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
+  result = fdRecv(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, stop)
 
-proc sendFrom*(s: TcpStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+proc sendFrom*(s: TcpStreamPtr; data: openArray[byte]; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Some of `data`, at least one byte: how many, <0 on an error or timeout.
-  result = fdSend(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
+  result = fdSend(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, stop)
 
-proc recvVectored*(s: TcpStreamPtr; iov: ptr IoVec; count: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+proc recvVectored*(s: TcpStreamPtr; iov: ptr IoVec; count: int; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## One readv into `count` buffers: bytes read, 0 at EOF, <0 as `recvInto`.
-  result = fdRecvv(s.fd, s.timeoutMs, iov, count, deadline, tok)
+  result = fdRecvv(s.fd, s.timeoutMs, iov, count, deadline, stop)
 
-proc sendVectored*(s: TcpStreamPtr; iov: ptr IoVec; count: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+proc sendVectored*(s: TcpStreamPtr; iov: ptr IoVec; count: int; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## One writev of `count` buffers (possibly partial): bytes written, <0 on
   ## an error or timeout.
-  result = fdSendv(s.fd, s.timeoutMs, iov, count, deadline, tok)
+  result = fdSendv(s.fd, s.timeoutMs, iov, count, deadline, stop)
 
 proc shutdown*(s: TcpStreamPtr; how = shutWrite) =
   ## shutWrite is the half-close a proxy forwards (the peer reads EOF,
@@ -144,35 +144,35 @@ proc setNoDelay*(s: TcpStream; on = true) =
 
 # ------------------------------------------------------------------ helpers
 
-proc readExactly*(s: TcpStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+proc readExactly*(s: TcpStreamPtr; buf: var openArray[byte]; deadline = never; stop: nil CancelToken = nil): bool {.passive.} =
   ## All of `buf` and never more: what follows stays in the socket.
-  result = fdReadExactly(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
+  result = fdReadExactly(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, stop)
 
-proc writeAll*(s: TcpStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
-  result = fdWriteAll(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
+proc writeAll*(s: TcpStreamPtr; data: openArray[byte]; deadline = never; stop: nil CancelToken = nil): bool {.passive.} =
+  result = fdWriteAll(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, stop)
 
-proc write*(s: TcpStreamPtr; data: string; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+proc write*(s: TcpStreamPtr; data: string; deadline = never; stop: nil CancelToken = nil): bool {.passive.} =
   var bytes = data
-  result = bytes.len == 0 or fdWriteAll(s.fd, s.timeoutMs, cast[pointer](bytes.toCString), bytes.len, deadline, tok)
+  result = bytes.len == 0 or fdWriteAll(s.fd, s.timeoutMs, cast[pointer](bytes.toCString), bytes.len, deadline, stop)
 
-template recv*(s: TcpStreamPtr; buf: var openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  recvInto(s, buf, deadline, tok)
+template recv*(s: TcpStreamPtr; buf: var openArray[byte]; deadline: Deadline = never; stop: nil CancelToken = nil): int =
+  recvInto(s, buf, deadline, stop)
 
-template send*(s: TcpStreamPtr; buf: openArray[byte]; deadline: Deadline = never; tok: nil CancelToken = nil): int =
-  sendFrom(s, buf, deadline, tok)
+template send*(s: TcpStreamPtr; buf: openArray[byte]; deadline: Deadline = never; stop: nil CancelToken = nil): int =
+  sendFrom(s, buf, deadline, stop)
 
 # ----------------------------------------------------------------- connect
 
 proc connectInto*(stream: TcpStreamPtr; a: SocketAddress; timeoutMs = 10_000;
                   noDelay = true; streamTimeoutMs = DefaultTimeoutMs;
-                  tok: nil CancelToken = nil; deadline = never): int {.passive.} =
+                  deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Open a closed, address-stable owner. Zero success, negative failure.
   ## Failure preserves the owner's fields; a live owner returns ResourceBusy.
   ## `timeoutMs` bounds the connect within `deadline` (0: no limit).
   if isOpen(stream[]): return ResourceBusy
-  retain(tok)
-  defer: release(tok)
-  if cancelled(tok): return ECancelled
+  retain(stop)
+  defer: release(stop)
+  if cancelled(stop): return ECancelled
   if stopping(): return ResourceClosed
   if not isValid(a) or a.raw.len > cuint(sizeof(SockaddrStorage)): return InvalidInput
   let endAt = limit(timeoutMs, deadline)
@@ -182,24 +182,24 @@ proc connectInto*(stream: TcpStreamPtr; a: SocketAddress; timeoutMs = 10_000;
   let fd = startConnect(unsafeAddr a.raw, noDelay, pending, error)
   if fd < 0: return error
   if pending:
-    parkConnectOutcome(fd, endAt, tok, error)
+    parkConnectOutcome(fd, endAt, stop, error)
     if error != 0:
       closeFd(fd)
       return error
-  if cancelled(tok) or stopping():
+  if cancelled(stop) or stopping():
     closeFd(fd)
-    return (if cancelled(tok): ECancelled else: ResourceClosed)
+    return (if cancelled(stop): ECancelled else: ResourceClosed)
   stream.socket = ownedSocket(fd)
   stream.timeoutMs = streamTimeoutMs
   result = 0
 
 template connect*(a: SocketAddress; timeoutMs = 10_000; noDelay = true;
-                  streamTimeoutMs = DefaultTimeoutMs; tok: nil CancelToken = nil;
-                  deadline: Deadline = never): TcpStream =
+                  streamTimeoutMs = DefaultTimeoutMs; deadline: Deadline = never;
+                  stop: nil CancelToken = nil): TcpStream =
   ## Value convenience; use connectInto when the exact failure is needed.
   block:
     var owner = default(TcpStream)
-    discard connectInto(addr owner, a, timeoutMs, noDelay, streamTimeoutMs, tok, deadline)
+    discard connectInto(addr owner, a, timeoutMs, noDelay, streamTimeoutMs, deadline, stop)
     owner
 
 type
@@ -256,8 +256,8 @@ proc attempt(r: ptr Race; sa: SocketAddress; index: int; start: Deadline; deadli
 
 proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
                   timeoutMs = 10_000; noDelay = true;
-                  streamTimeoutMs = DefaultTimeoutMs; tok: nil CancelToken = nil;
-                  deadline = never): int {.passive.} =
+                  streamTimeoutMs = DefaultTimeoutMs; deadline = never;
+                  stop: nil CancelToken = nil): int {.passive.} =
   ## Resolve `host` (off the loop; numbers at once) and connect with Happy
   ## Eyeballs (RFC 8305): addresses alternate between families, a new
   ## attempt starts every 250 ms (or as soon as one fails), the first to
@@ -265,15 +265,15 @@ proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
   ## return the first failed attempt's code. The owner is unchanged on failure.
   ## `timeoutMs` bounds resolving and connecting together (0: no limit).
   if isOpen(stream[]): return ResourceBusy
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   let endAt = limit(timeoutMs, deadline)
-  if cancelled(tok): return ECancelled
+  if cancelled(stop): return ECancelled
   if stopping(): return ResourceClosed
   var resolved = default(array[MaxAddrs, SockAddrBuf])
-  let count = resolveAsync(host, port, SOCK_STREAM, 0.cint, resolveBuffer(resolved), endAt, tok)
+  let count = resolveAsync(host, port, SOCK_STREAM, 0.cint, resolveBuffer(resolved), endAt, stop)
   if count < 0: return count
-  if cancelled(tok): return ECancelled
+  if cancelled(stop): return ECancelled
   if expired(endAt): return IoTimedOut
   var ordered = default(array[MaxAddrs, SockAddrBuf])
   let kept = interleaveFamilies(resolved.toOpenArray(0, count - 1), ordered)
@@ -281,13 +281,13 @@ proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
   for index in 0..<kept: addrs.add SocketAddress(raw: ordered[index])
   if addrs.len == 0: return DnsNoAddresses
   if addrs.len == 1:
-    result = connectInto(stream, addrs[0], timeoutMs, noDelay, streamTimeoutMs, tok, endAt)
+    result = connectInto(stream, addrs[0], timeoutMs, noDelay, streamTimeoutMs, endAt, stop)
     return
   let r = cast[ptr Race](requireShared(sizeof(Race)))
   r.refs = 1 + addrs.len
   r.winner = -1
   r.total = addrs.len
-  r.tok = newCancelToken(tok)
+  r.tok = newCancelToken(stop)
   let start = monoNow()
   var i = 0
   while i < addrs.len:
@@ -297,20 +297,20 @@ proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
         setEvent(addr r.done)
       releaseRace(r)
     i = i + 1
-  let outcome = wait(addr r.done, endAt, tok)
+  let outcome = wait(addr r.done, endAt, stop)
   var fd = atomicLoad(r.winner, moAcquire)
   if fd < 0:
     # Nobody yet: claim the slot so a late success closes its own socket.
     var expected = -1
     if not atomicCompareExchange(r.winner, expected, high(int)): fd = expected
   result = atomicLoad(r.error, moAcquire)
-  if cancelled(tok) or outcome == wrCancelled: result = ECancelled
+  if cancelled(stop) or outcome == wrCancelled: result = ECancelled
   elif outcome == wrTimedOut: result = IoTimedOut
   elif stopping(): result = ResourceClosed
   elif result == 0: result = ResourceClosed
   cancel(r.tok)                   # the attempts still connecting give up now
   if fd >= 0 and fd != high(int):
-    if outcome == wrReady and not cancelled(tok) and not stopping():
+    if outcome == wrReady and not cancelled(stop) and not stopping():
       stream.socket = ownedSocket(cint(fd))
       stream.timeoutMs = streamTimeoutMs
       result = 0
@@ -319,12 +319,12 @@ proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
   releaseRace(r)
 
 template connect*(host: string; port: uint16; timeoutMs = 10_000; noDelay = true;
-                  streamTimeoutMs = DefaultTimeoutMs; tok: nil CancelToken = nil;
-                  deadline: Deadline = never): TcpStream =
+                  streamTimeoutMs = DefaultTimeoutMs; deadline: Deadline = never;
+                  stop: nil CancelToken = nil): TcpStream =
   block:
     let name = host
     var owner = default(TcpStream)
-    discard connectInto(addr owner, name, port, timeoutMs, noDelay, streamTimeoutMs, tok, deadline)
+    discard connectInto(addr owner, name, port, timeoutMs, noDelay, streamTimeoutMs, deadline, stop)
     owner
 
 # ------------------------------------------------------------ listen/accept
@@ -369,16 +369,16 @@ proc listenTcp*(port: uint16; host = ""; backlog = 1024; noDelay = true; reusePo
 
 proc acceptInto*(stream: TcpStreamPtr; listener: TcpListenerPtr;
                  streamTimeoutMs = DefaultTimeoutMs; noDelay = true;
-                 deadline: Deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+                 deadline: Deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## One pending accept per listener per loop. Both owners remain stable until
   ## completion. Cancellation only ends this wait: the listener stays usable.
   ## Success transfers the accepted socket; failure preserves the output owner.
   if isOpen(stream[]): return ResourceBusy
   if not listener[].isOpen: return ResourceClosed
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   var fd = 0
-  acceptCancellable(listener[].fd, deadline, tok, fd)
+  acceptCancellable(listener[].fd, deadline, stop, fd)
   if fd < 0: return fd
   tuneAccepted(cint(fd), noDelay)
   stream.socket = ownedSocket(cint(fd))
@@ -386,11 +386,11 @@ proc acceptInto*(stream: TcpStreamPtr; listener: TcpListenerPtr;
   result = 0
 
 template accept*(l: TcpListener; streamTimeoutMs = DefaultTimeoutMs; noDelay = true;
-                  deadline: Deadline = never; tok: nil CancelToken = nil): TcpStream =
+                  deadline: Deadline = never; stop: nil CancelToken = nil): TcpStream =
   block:
     var listener = l                 # borrowed descriptor, not a second owner
     var stream = default(TcpStream)
-    discard acceptInto(addr stream, addr listener, streamTimeoutMs, noDelay, deadline, tok)
+    discard acceptInto(addr stream, addr listener, streamTimeoutMs, noDelay, deadline, stop)
     stream
 
 proc runHandler(fd: cint; h: TcpHandler; timeoutMs: int) {.passive.} =

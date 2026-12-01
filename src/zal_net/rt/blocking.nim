@@ -232,11 +232,11 @@ proc spawnBlocking*(j: ptr Job; inbox: nil ptr JobInbox = nil): bool =
     release(gPoolLock)
     result = true
 
-proc awaitJob*(j: ptr Job; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive.} =
+proc awaitJob*(j: ptr Job; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive.} =
   ## Wait for `j` to finish. On a timeout or cancel the job is abandoned: it
   ## is skipped if it had not started, and its result is dropped otherwise.
   ## Either way the caller still releases its own reference.
-  result = wait(addr j.done, d, tok)
+  result = wait(addr j.done, deadline, stop)
   if result != wrReady:
     var s = atomicLoad(j.state, moAcquire)
     while s == jsQueued or s == jsRunning:

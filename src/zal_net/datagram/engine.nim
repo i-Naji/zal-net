@@ -262,12 +262,12 @@ proc stopEngine*(e: ptr DatagramEngine): ptr EngineMsg =
 proc engineStopped*(e: ptr DatagramEngine): bool {.inline.} = atomicLoad(e.stopped, moAcquire) != 0
 
 proc waitEngineMsg*(m: ptr EngineMsg; deadline: Deadline;
-                    tok: nil CancelToken = nil): bool {.passive.} =
+                    stop: nil CancelToken = nil): bool {.passive.} =
   ## Park this task until the engine has handled `m`, or until `deadline` or
-  ## `tok`. True when it was handled; read `m.ok` for the outcome. The caller
+  ## `stop`. True when it was handled; read `m.ok` for the outcome. The caller
   ## still owns its reference either way.
   if engineMsgDone(m): return true
-  discard wait(addr m.finished, deadline, tok)
+  discard wait(addr m.finished, deadline, stop)
   result = engineMsgDone(m)
 
 proc waitEngineMsg*(m: ptr EngineMsg; timeoutMs: int): bool =

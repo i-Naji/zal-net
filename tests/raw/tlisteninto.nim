@@ -36,14 +36,14 @@ proc main() {.passive.} =
   output.timeoutMs = 37
   let cancelledToken = newCancelToken()
   cancel(cancelledToken)
-  assert acceptInto(addr output, addr raw, tok=cancelledToken) == ECancelled
+  assert acceptInto(addr output, addr raw, stop=cancelledToken) == ECancelled
   assert not output.isOpen and output.timeoutMs == 37
   assert acceptInto(addr output, addr raw, deadline=afterMs(0)) == IoTimedOut
   assert acceptInto(addr output, addr raw, deadline=afterMs(15)) == IoTimedOut
   let token = newCancelToken()
   retain(token) # the queued canceller owns this reference through publication
   assert trySpawnTask(cancelLater(token))
-  assert acceptInto(addr output, addr raw, tok=token) == ECancelled
+  assert acceptInto(addr output, addr raw, stop=token) == ECancelled
   assert raw.isOpen and not output.isOpen
   var client = connect("127.0.0.1", raw.port, deadline=afterMs(2000))
   assert client.isOpen

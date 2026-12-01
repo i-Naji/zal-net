@@ -16,7 +16,7 @@ proc main() {.passive.} =
   assert not raw.isOpen and raw.timeoutMs == 73 and raw.family == -1 and raw.error == "preserved"
   let stopped = newCancelToken()
   cancel(stopped)
-  assert connectUdpInto(addr raw, "127.0.0.1", 1234, tok=stopped) == ECancelled
+  assert connectUdpInto(addr raw, "127.0.0.1", 1234, stop=stopped) == ECancelled
   assert connectUdpInto(addr raw, "127.0.0.1", 1234, deadline=afterMs(0)) == IoTimedOut
   assert connectUdpInto(addr raw, "bad\0host", 1234) == InvalidInput
   assert connectUdpInto(addr raw, default(SocketAddress)) == InvalidInput
@@ -68,7 +68,7 @@ proc main() {.passive.} =
   assert sendBatch(sender, addr outgoing, high(int), first = 1).error == InvalidInput
   let cancelledSend = newCancelToken()
   cancel(cancelledSend)
-  let refused = sendBatch(sender, addr outgoing, 1, tok=cancelledSend)
+  let refused = sendBatch(sender, addr outgoing, 1, stop=cancelledSend)
   assert refused.sent == 0 and refused.error == ECancelled
   release(cancelledSend)
   # A valid first datagram followed by a missing destination forces partial

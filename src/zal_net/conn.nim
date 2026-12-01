@@ -156,10 +156,10 @@ func cancelToken*(c: Conn): nil CancelToken {.inline.} = c.stop
   ## Cancel it from any task to end this connection's waits; the socket is
   ## shut down, so the peer sees the end too.
 
-proc budget*(c: Conn; dl: Deadline): Deadline {.inline.} =
+proc budget*(c: Conn; deadline: Deadline): Deadline {.inline.} =
   ## The deadline an operation runs under: the connection's, or a tighter one
   ## from the caller. A caller cannot widen it.
-  earlier(c.deadline, dl)
+  earlier(c.deadline, deadline)
 
 proc renew*(c: var Conn; deadline: Deadline) {.inline.} =
   ## Start a fresh budget. A kept-alive connection serves many exchanges, and
@@ -260,7 +260,7 @@ proc fillWindow*(c: var Conn): var openArray[byte] {.inline.} =
   result = toOpenArray(c.rbuf, c.rlen, c.rbuf.len - 1)
 proc filled*(c: var Conn; n: int) {.inline.} = c.rlen += n
 
-template fill*(c: var Conn; dl: Deadline = never): int =
+template fill*(c: var Conn; deadline: Deadline = never): int =
   ## One read into the buffer: the bytes added, or 0 when the peer finished.
   ## Raises `FullError` when `MaxBuffered` bytes sit unconsumed.
   block:
@@ -269,9 +269,9 @@ template fill*(c: var Conn; dl: Deadline = never): int =
     let table = layerOps(c)
     let context = layerContext(c)
     if table == nil or context == nil:
-      fdRecvInline(c.nativeHandle, 0, fillTarget(c), room, budget(c, dl), got, nil, cancelToken(c))
+      fdRecvInline(c.nativeHandle, 0, fillTarget(c), room, budget(c, deadline), got, nil, cancelToken(c))
     else:
-      got = table.recv(context, fillWindow(c), budget(c, dl), cancelToken(c))
+      got = table.recv(context, fillWindow(c), budget(c, deadline), cancelToken(c))
     checkIo(got)
     filled(c, got)
     got
@@ -283,7 +283,7 @@ proc take*(c: var Conn; dest: var openArray[byte]): int =
     copyMem(addr dest[0], addr c.rbuf[c.rpos], result)
     consume(c, result)
 
-template read*(c: var Conn; dest: var openArray[byte]; dl: Deadline = never): int =
+template read*(c: var Conn; dest: var openArray[byte]; deadline: Deadline = never): int =
   ## Up to `dest.len` bytes: buffered ones first, otherwise one read straight
   ## into `dest`. 0 when the peer finished.
   block:
@@ -292,9 +292,9 @@ template read*(c: var Conn; dest: var openArray[byte]; dl: Deadline = never): in
       let table = layerOps(c)
       let context = layerContext(c)
       if table == nil or context == nil:
-        fdRecvInline(c.nativeHandle, 0, addr dest[0], dest.len, budget(c, dl), got, nil, cancelToken(c))
+        fdRecvInline(c.nativeHandle, 0, addr dest[0], dest.len, budget(c, deadline), got, nil, cancelToken(c))
       else:
-        got = table.recv(context, dest, budget(c, dl), cancelToken(c))
+        got = table.recv(context, dest, budget(c, deadline), cancelToken(c))
       checkIo(got)
     got
 
@@ -311,27 +311,27 @@ proc takeLine*(c: var Conn; line: var string; final: bool): bool =
     consume(c, min(i + 1, c.rlen) - c.rpos)
     result = true
 
-template readLine*(c: var Conn; dl: Deadline = never): string =
+template readLine*(c: var Conn; deadline: Deadline = never): string =
   ## The next line without its line end. "" at the end of the stream, and also
   ## for an empty line: check `buffered` or use `fill` where that matters.
   ## Raises `FullError` for a line longer than `MaxBuffered`.
   block:
     var line = ""
     while not takeLine(c, line, false):
-      if fill(c, dl) == 0:
+      if fill(c, deadline) == 0:
         discard takeLine(c, line, true)
         break
     line
 
 # -------------------------------------------------------- the write side ---
 
-template writeBytes*(c: var Conn; start: pointer; count: int; dl: Deadline) =
+template writeBytes*(c: var Conn; start: pointer; count: int; deadline: Deadline) =
   ## `count` bytes at `start`, all of them or a raise. The loop every write
   ## shares; `start` must stay valid until it returns.
   block:
     let first = start
     let total = count
-    let until = budget(c, dl)
+    let until = budget(c, deadline)
     let table = layerOps(c)
     let context = layerContext(c)
     var sent = 0
@@ -347,17 +347,17 @@ template writeBytes*(c: var Conn; start: pointer; count: int; dl: Deadline) =
       checkIo(k)
       sent += k
 
-template write*(c: var Conn; data: openArray[byte]; dl: Deadline = never) =
+template write*(c: var Conn; data: openArray[byte]; deadline: Deadline = never) =
   ## All of `data`, or a raise. A short write is the peer's window and not the
   ## caller's business, so this loops.
   block:
     let bytes: openArray[byte] = data
-    writeBytes(c, dataPtr(bytes), bytes.len, dl)
+    writeBytes(c, dataPtr(bytes), bytes.len, deadline)
 
-template write*(c: var Conn; text: string; dl: Deadline = never) =
+template write*(c: var Conn; text: string; deadline: Deadline = never) =
   block:
     var held: string = text      # one evaluation, alive across the wait
-    writeBytes(c, cast[pointer](held.toCString), held.len, dl)
+    writeBytes(c, cast[pointer](held.toCString), held.len, deadline)
 
 proc scratch*(c: var Conn; n: int): var openArray[byte] =
   ## `n` bytes of staging the connection keeps between calls. Spell a frame or
@@ -369,28 +369,28 @@ proc scratch*(c: var Conn; n: int): var openArray[byte] =
 proc staged*(c: var Conn; n: int): openArray[byte] {.inline.} =
   toOpenArray(c.wbuf, 0, n - 1)
 
-template flush*(c: var Conn; n: int; dl: Deadline = never) =
+template flush*(c: var Conn; n: int; deadline: Deadline = never) =
   ## Send the first `n` bytes of `scratch`.
   block:
     let count = n
-    if count > 0: write(c, staged(c, count), dl)
+    if count > 0: write(c, staged(c, count), deadline)
 
 # ------------------------------------------------------ connect and listen ---
 
-proc connect*(host: string; port: uint16; dl: Deadline = never;
+proc connect*(host: string; port: uint16; deadline: Deadline = never;
               stop: nil CancelToken = nil; noDelay = true): Conn {.passive, raises.} =
   ## Resolve `host` and connect, trying IPv6 and IPv4 addresses in turn the
-  ## way Happy Eyeballs describes. `dl` bounds the setup only; the connection
-  ## starts with no deadline of its own, so `renew` it before the first
-  ## exchange that should be bounded.
+  ## way Happy Eyeballs describes. `deadline` bounds the setup only; the
+  ## connection starts with no deadline of its own, so `renew` it before the
+  ## first exchange that should be bounded.
   var s = default(rawtcp.TcpStream)
-  checkIo(connectInto(addr s, host, port, SetupLimitMs, noDelay, 0, stop, dl))
+  checkIo(connectInto(addr s, host, port, SetupLimitMs, noDelay, 0, deadline, stop))
   result = initConn(rawtcp.takeNativeHandle(addr s), never, stop)
 
-proc connect*(address: SocketAddress; dl: Deadline = never;
+proc connect*(address: SocketAddress; deadline: Deadline = never;
               stop: nil CancelToken = nil; noDelay = true): Conn {.passive, raises.} =
   var s = default(rawtcp.TcpStream)
-  checkIo(connectInto(addr s, address, SetupLimitMs, noDelay, 0, stop, dl))
+  checkIo(connectInto(addr s, address, SetupLimitMs, noDelay, 0, deadline, stop))
   result = initConn(rawtcp.takeNativeHandle(addr s), never, stop)
 
 proc listen*(port: uint16; host = ""; backlog = 1024; stop: nil CancelToken = nil;
@@ -405,12 +405,12 @@ proc listen*(port: uint16; host = ""; backlog = 1024; stop: nil CancelToken = ni
   checkIo(listenInto(addr result.raw, port, host, backlog, noDelay, reusePort))
   retain(stop)
 
-proc connectUnix*(path: string; dl: Deadline = never;
+proc connectUnix*(path: string; deadline: Deadline = never;
                   stop: nil CancelToken = nil): Conn {.passive, raises.} =
   ## Connect to the Unix-domain stream socket at `path`. On Linux a path that
   ## starts with `@` names an abstract socket.
   var s = default(rawunix.UnixStream)
-  checkIo(connectUnixInto(addr s, path, SetupLimitMs, 0, stop, dl))
+  checkIo(connectUnixInto(addr s, path, SetupLimitMs, 0, deadline, stop))
   result = initConn(rawunix.takeNativeHandle(addr s), never, stop)
 
 proc listenUnix*(path: string; backlog = 1024; stop: nil CancelToken = nil): Listener {.raises.} =
@@ -439,18 +439,18 @@ proc endConnectionsWith*(l: var Listener; token: nil CancelToken) =
   l.drain = token
 proc tunesNoDelay*(l: Listener): bool {.inline.} = l.noDelay
 
-template accept*(l: var Listener; dl: Deadline = never): Conn =
-  ## The next connection. Raises `TimeoutError` at `dl` and `AbortedOperation`
-  ## when the listener's token was cancelled.
+template accept*(l: var Listener; deadline: Deadline = never): Conn =
+  ## The next connection. Raises `TimeoutError` at `deadline` and
+  ## `AbortedOperation` when the listener's token was cancelled.
   block:
     var accepted: cint = -1
     if isLocal(l):
       var s = default(rawunix.UnixStream)
-      checkIo(acceptUnixInto(addr s, localListener(l), 0, dl, stopToken(l)))
+      checkIo(acceptUnixInto(addr s, localListener(l), 0, deadline, stopToken(l)))
       accepted = rawunix.takeNativeHandle(addr s)
     else:
       var s = default(rawtcp.TcpStream)
-      checkIo(acceptInto(addr s, rawListener(l), 0, tunesNoDelay(l), dl, stopToken(l)))
+      checkIo(acceptInto(addr s, rawListener(l), 0, tunesNoDelay(l), deadline, stopToken(l)))
       accepted = rawtcp.takeNativeHandle(addr s)
     initConn(accepted, never, drainToken(l))
 

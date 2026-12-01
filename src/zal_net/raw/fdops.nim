@@ -59,8 +59,8 @@ template fdRecvInline*(fd: cint; timeoutMs: int; p: pointer; n: int;
     release(ownerToken)
     release(peerToken)
 
-proc fdRecv*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; tok: nil CancelToken = nil): int {.passive.} =
-  fdRecvInline(fd, timeoutMs, p, n, deadline, result, tok)
+proc fdRecv*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; stop: nil CancelToken = nil): int {.passive.} =
+  fdRecvInline(fd, timeoutMs, p, n, deadline, result, stop)
 
 template fdSendInline*(fd: cint; timeoutMs: int; p: pointer; n: int;
                        deadline: Deadline; outcome: var int; tok: nil CancelToken = nil; ownerCancel: nil CancelToken = nil; peerCancel: nil CancelToken = nil;
@@ -98,64 +98,64 @@ template fdSendInline*(fd: cint; timeoutMs: int; p: pointer; n: int;
     release(ownerToken)
     release(peerToken)
 
-proc fdSend*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; tok: nil CancelToken = nil): int {.passive.} =
-  fdSendInline(fd, timeoutMs, p, n, deadline, result, tok)
+proc fdSend*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; stop: nil CancelToken = nil): int {.passive.} =
+  fdSendInline(fd, timeoutMs, p, n, deadline, result, stop)
 
-proc fdRecvv*(fd: cint; timeoutMs: int; iov: ptr IoVec; count: int; deadline: Deadline; tok: nil CancelToken = nil): int {.passive.} =
-  retain(tok)
-  defer: release(tok)
+proc fdRecvv*(fd: cint; timeoutMs: int; iov: ptr IoVec; count: int; deadline: Deadline; stop: nil CancelToken = nil): int {.passive.} =
+  retain(stop)
+  defer: release(stop)
   if count < 0: return InvalidInput
   if count == 0: return 0
   let d = limit(timeoutMs, deadline)
   var res = 0
   ioCheckpoint(0)
   while true:
-    if cancelled(tok) or stopping(): return ECancelled
+    if cancelled(stop) or stopping(): return ECancelled
     if expired(d): return IoTimedOut
     let k = sockReadv(fd, iov, cint(count))
     if k >= 0: return k
     let err = int(osLastError())
     if err == EIntr: continue
     if err != EAgain: return -err
-    parkCancellable(fd, {evRead}, d, tok, res)
+    parkCancellable(fd, {evRead}, d, stop, res)
     if res <= 0: return (if res < 0: res else: -1)
 
-proc fdSendv*(fd: cint; timeoutMs: int; iov: ptr IoVec; count: int; deadline: Deadline; tok: nil CancelToken = nil): int {.passive.} =
-  retain(tok)
-  defer: release(tok)
+proc fdSendv*(fd: cint; timeoutMs: int; iov: ptr IoVec; count: int; deadline: Deadline; stop: nil CancelToken = nil): int {.passive.} =
+  retain(stop)
+  defer: release(stop)
   if count < 0: return InvalidInput
   if count == 0: return 0
   let d = limit(timeoutMs, deadline)
   var res = 0
   ioCheckpoint(0)
   while true:
-    if cancelled(tok) or stopping(): return ECancelled
+    if cancelled(stop) or stopping(): return ECancelled
     if expired(d): return IoTimedOut
     let k = sockWritev(fd, iov, cint(count))
     if k >= 0: return k
     let err = int(osLastError())
     if k < 0 and err == EIntr: continue
     if k < 0 and err != EAgain: return -err
-    parkCancellable(fd, {evWrite}, d, tok, res)
+    parkCancellable(fd, {evWrite}, d, stop, res)
     if res <= 0: return (if res < 0: res else: -1)
 
-proc fdReadExactly*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; tok: nil CancelToken = nil): bool {.passive.} =
-  retain(tok)
-  defer: release(tok)
+proc fdReadExactly*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; stop: nil CancelToken = nil): bool {.passive.} =
+  retain(stop)
+  defer: release(stop)
   result = n >= 0
   var off = 0
   while off < n:
-    let k = fdRecv(fd, timeoutMs, offset(bytesPtr(p), off), n - off, deadline, tok)
+    let k = fdRecv(fd, timeoutMs, offset(bytesPtr(p), off), n - off, deadline, stop)
     if k <= 0: return false
     off = off + k
 
-proc fdWriteAll*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; tok: nil CancelToken = nil): bool {.passive.} =
-  retain(tok)
-  defer: release(tok)
+proc fdWriteAll*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; stop: nil CancelToken = nil): bool {.passive.} =
+  retain(stop)
+  defer: release(stop)
   result = n >= 0
   var off = 0
   while off < n:
-    let k = fdSend(fd, timeoutMs, offset(bytesPtr(p), off), n - off, deadline, tok)
+    let k = fdSend(fd, timeoutMs, offset(bytesPtr(p), off), n - off, deadline, stop)
     if k <= 0: return false
     off = off + k
 
@@ -184,10 +184,10 @@ proc fdRemote*(fd: cint): SocketAddress =
 
 template fdSendTo*(fd, family: cint; timeoutMs: int; p: pointer; n: int;
                    to: SocketAddress; deadline: Deadline;
-                   tok: nil CancelToken = nil): int =
-  udpSendTo(fd, family, timeoutMs, p, n, to, deadline, ioCancellation(tok))
+                   stop: nil CancelToken = nil): int =
+  udpSendTo(fd, family, timeoutMs, p, n, to, deadline, ioCancellation(stop))
 
 template fdRecvFrom*(fd: cint; timeoutMs: int; p: pointer; n: int;
                      src: nil ptr SocketAddress; deadline: Deadline;
-                     tok: nil CancelToken = nil): int =
-  udpRecvFrom(fd, timeoutMs, p, n, src, deadline, ioCancellation(tok))
+                     stop: nil CancelToken = nil): int =
+  udpRecvFrom(fd, timeoutMs, p, n, src, deadline, ioCancellation(stop))

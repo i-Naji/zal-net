@@ -108,12 +108,12 @@ proc openUdpInto*(owner: UdpSocketPtr; timeoutMs = DefaultTimeoutMs): int =
 
 proc connectUdpInto*(owner: UdpSocketPtr; remote: SocketAddress;
                      timeoutMs = DefaultTimeoutMs; deadline: Deadline = never;
-                     tok: nil CancelToken = nil): int =
+                     stop: nil CancelToken = nil): int =
   ## Synchronous UDP association, not a reachability/handshake test. Failure
   ## closes the temporary socket and preserves the output owner.
   if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
-  if cancelled(tok): return ECancelled
+  if cancelled(stop): return ECancelled
   if expired(deadline): return IoTimedOut
   let family = address.family(remote)
   if family != AF_INET and family != AF_INET6: return InvalidInput
@@ -125,29 +125,29 @@ proc connectUdpInto*(owner: UdpSocketPtr; remote: SocketAddress;
     result = -int(osLastError())
     closeFd(takeHandle(temporary.socket))
     return
-  if cancelled(tok) or stopping() or expired(deadline):
-    result = if cancelled(tok): ECancelled elif stopping(): ResourceClosed else: IoTimedOut
+  if cancelled(stop) or stopping() or expired(deadline):
+    result = if cancelled(stop): ECancelled elif stopping(): ResourceClosed else: IoTimedOut
     closeFd(takeHandle(temporary.socket))
     return
   owner[] = takeUdp(addr temporary)
 
 proc connectUdpInto*(owner: UdpSocketPtr; host: string; port: uint16;
                      timeoutMs = DefaultTimeoutMs; deadline: Deadline = never;
-                     tok: nil CancelToken = nil): int {.passive.} =
+                     stop: nil CancelToken = nil): int {.passive.} =
   ## Resolve off-loop, then try addresses under one deadline/token. Failure
   ## preserves the output; a successful UDP association does not probe its peer.
   if owner[].isOpen: return ResourceBusy
   if stopping(): return ResourceClosed
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   var addresses = default(array[MaxAddrs, SockAddrBuf])
   let count = resolver.resolveAsync(host, port, SOCK_DGRAM, 0.cint,
-                                    resolver.resolveBuffer(addresses), deadline, tok)
+                                    resolver.resolveBuffer(addresses), deadline, stop)
   if count < 0: return count
   if count == 0: return DnsNoAddresses
   var firstError = 0
   for i in 0..<count:
-    let code = connectUdpInto(owner, fromRaw(addresses[i]), timeoutMs, deadline, tok)
+    let code = connectUdpInto(owner, fromRaw(addresses[i]), timeoutMs, deadline, stop)
     if code == 0: return 0
     if code == ECancelled or code == IoTimedOut or code == ResourceClosed: return code
     if firstError == 0: firstError = code
@@ -174,11 +174,11 @@ proc connectUdp*(remote: SocketAddress; timeoutMs = DefaultTimeoutMs): UdpSocket
   if code != 0: result.error = errors.describe(code)
 
 template connectUdp*(host: string; port: uint16; timeoutMs = DefaultTimeoutMs;
-                     deadline: Deadline = never; tok: nil CancelToken = nil): UdpSocket =
+                     deadline: Deadline = never; stop: nil CancelToken = nil): UdpSocket =
   block:
     var owner = default(UdpSocket)
     let name = host
-    let code = connectUdpInto(addr owner, name, port, timeoutMs, deadline, tok)
+    let code = connectUdpInto(addr owner, name, port, timeoutMs, deadline, stop)
     if code != 0: owner.error = errors.describe(code)
     owner
 
@@ -196,36 +196,36 @@ proc window(buf: openArray[byte]): Window {.inline.} =
   Window(start: dataPtr(buf), count: buf.len)
 
 template recvBatch*(u: UdpSocket; b: ptr MmsgBatch; deadline: Deadline = never;
-                    tok: nil CancelToken = nil): int =
-  udpRecvBatch(nativeHandle(u), u.timeoutMs, b, deadline, ioCancellation(tok))
+                    stop: nil CancelToken = nil): int =
+  udpRecvBatch(nativeHandle(u), u.timeoutMs, b, deadline, ioCancellation(stop))
 
 template sendBatch*(u: UdpSocket; b: ptr MmsgBatch; n: int; deadline: Deadline = never;
-                    tok: nil CancelToken = nil; first = 0): BatchResult =
-  udpSendBatch(nativeHandle(u), u.timeoutMs, b, n, deadline, ioCancellation(tok), first)
+                    stop: nil CancelToken = nil; first = 0): BatchResult =
+  udpSendBatch(nativeHandle(u), u.timeoutMs, b, n, deadline, ioCancellation(stop), first)
 
 template sendTo*(u: UdpSocket; buf: openArray[byte]; to: SocketAddress; deadline: Deadline = never;
-                 tok: nil CancelToken = nil): int =
+                 stop: nil CancelToken = nil): int =
   block:
     let w = window(buf)
-    udpSendTo(nativeHandle(u), u.family, u.timeoutMs, w.start, w.count, to, deadline, ioCancellation(tok))
+    udpSendTo(nativeHandle(u), u.family, u.timeoutMs, w.start, w.count, to, deadline, ioCancellation(stop))
 
 template recvFrom*(u: UdpSocket; buf: var openArray[byte]; src: var SocketAddress; deadline: Deadline = never;
-                   tok: nil CancelToken = nil): int =
+                   stop: nil CancelToken = nil): int =
   block:
     let w = window(buf)
-    udpRecvFrom(nativeHandle(u), u.timeoutMs, w.start, w.count, addr src, deadline, ioCancellation(tok))
+    udpRecvFrom(nativeHandle(u), u.timeoutMs, w.start, w.count, addr src, deadline, ioCancellation(stop))
 
 template send*(u: UdpSocket; buf: openArray[byte]; deadline: Deadline = never;
-               tok: nil CancelToken = nil): int =
+               stop: nil CancelToken = nil): int =
   block:
     let w = window(buf)
-    udpSend(nativeHandle(u), u.timeoutMs, w.start, w.count, deadline, ioCancellation(tok))
+    udpSend(nativeHandle(u), u.timeoutMs, w.start, w.count, deadline, ioCancellation(stop))
 
 template recv*(u: UdpSocket; buf: var openArray[byte]; deadline: Deadline = never;
-               tok: nil CancelToken = nil): int =
+               stop: nil CancelToken = nil): int =
   block:
     let w = window(buf)
-    udpRecv(nativeHandle(u), u.timeoutMs, w.start, w.count, deadline, ioCancellation(tok))
+    udpRecv(nativeHandle(u), u.timeoutMs, w.start, w.count, deadline, ioCancellation(stop))
 
 # ------------------------------------------------------------- metadata
 
@@ -267,16 +267,16 @@ proc setBroadcast*(u: UdpSocket; on = true): bool =
   result = sockSetsockopt(u.fd, solSocket, soBroadcast, addr v, cuint(sizeof(v))) == 0
 
 template recvFrom*(u: UdpSocket; buf: var openArray[byte]; info: var DatagramInfo; deadline: Deadline = never;
-                   tok: nil CancelToken = nil): int =
+                   stop: nil CancelToken = nil): int =
   ## One datagram with what the kernel says about it (see `enableInfo`).
   block:
     let w = window(buf)
-    udpRecvInfo(nativeHandle(u), u.timeoutMs, w.start, w.count, addr info, deadline, ioCancellation(tok))
+    udpRecvInfo(nativeHandle(u), u.timeoutMs, w.start, w.count, addr info, deadline, ioCancellation(stop))
 
 template sendWithSource*(u: UdpSocket; buf: openArray[byte]; to: SocketAddress; source: IpAddress;
                    ifIndex: uint32 = 0'u32; deadline: Deadline = never;
-                   tok: nil CancelToken = nil): int =
+                   stop: nil CancelToken = nil): int =
   block:
     let w = window(buf)
     udpSendWithSource(nativeHandle(u), u.family, u.timeoutMs, w.start, w.count, to, source,
-                      ifIndex, deadline, ioCancellation(tok))
+                      ifIndex, deadline, ioCancellation(stop))

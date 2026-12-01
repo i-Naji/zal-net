@@ -27,8 +27,8 @@ proc main() {.passive.} =
   let baseline = liveCancelTokens()
   var legacy = default(LegacyStream)
   let required = newCancelToken()
-  let refusedCopy = copy(addr legacy, addr legacy, tok = required)
-  let refusedRelay = relay(addr legacy, addr legacy, tok = required)
+  let refusedCopy = copy(addr legacy, addr legacy, stop = required)
+  let refusedRelay = relay(addr legacy, addr legacy, stop = required)
   assert refusedCopy.error == NotSupported
   assert refusedRelay.aToB.error == NotSupported and refusedRelay.bToA.error == NotSupported
   assert legacy.calls == 0
@@ -44,7 +44,7 @@ proc main() {.passive.} =
   var done = default(Event)
   retain(tok)
   assert trySpawnTask(cancelSoon(tok, addr done))
-  let stopped = copy(addr source, addr destination, idleMs = 2000, splice = false, tok = tok)
+  let stopped = copy(addr source, addr destination, idleMs = 2000, splice = false, stop = tok)
   assert stopped.bytes == 0 and stopped.error == ECancelled
   assert wait(addr done, afterMs(2000)) == wrReady
   release(tok)
@@ -67,7 +67,7 @@ proc main() {.passive.} =
   var relayDone = default(Event)
   retain(relayToken)
   assert trySpawnTask(cancelSoon(relayToken, addr relayDone))
-  let relayed = relay(addr source, addr destination, idleMs = 2000, splice = false, tok = relayToken)
+  let relayed = relay(addr source, addr destination, idleMs = 2000, splice = false, stop = relayToken)
   assert relayed.aToB.error == ECancelled or relayed.bToA.error == ECancelled
   assert wait(addr relayDone, afterMs(2000)) == wrReady
   release(relayToken)

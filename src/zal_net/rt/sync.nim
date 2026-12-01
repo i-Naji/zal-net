@@ -61,15 +61,15 @@ proc takePermit(n: ptr Notify): bool {.inline.} =
     n.permits = n.permits - 1
     result = true
 
-proc wait*(n: ptr Notify; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive, sync.} =
+proc wait*(n: ptr Notify; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive, sync.} =
   {.cast(assumeSync).}:
-    if cancelled(tok): return wrCancelled
+    if cancelled(stop): return wrCancelled
     acquire(n.lock)
     let got = takePermit(n)
     release(n.lock)
     if got: return wrReady
     var node = default(WaitNode)
-    parkOn(node, addr n.lock, addr n.q, tok, d, n.permits > 0, takePermit(n))
+    parkOn(node, addr n.lock, addr n.q, stop, deadline, n.permits > 0, takePermit(n))
     result = WaitResult(node.res)
 
 # ------------------------------------------------------------------- Event
@@ -101,12 +101,12 @@ proc isSet*(e: ptr Event): bool {.sync.} =
     result = e.fired
     release(e.lock)
 
-proc wait*(e: ptr Event; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive, sync.} =
+proc wait*(e: ptr Event; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive, sync.} =
   {.cast(assumeSync).}:
-    if cancelled(tok): return wrCancelled
+    if cancelled(stop): return wrCancelled
     if isSet(e): return wrReady
     var node = default(WaitNode)
-    parkOn(node, addr e.lock, addr e.q, tok, d, e.fired)
+    parkOn(node, addr e.lock, addr e.q, stop, deadline, e.fired)
     result = WaitResult(node.res)
 
 # ----------------------------------------------------------------- Oneshot
@@ -173,15 +173,15 @@ proc abandon*(o: Oneshot) =
   release(o.lock)
   resumeList(w)
 
-proc wait*(o: Oneshot; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive.} =
-  if cancelled(tok): return wrCancelled
+proc wait*(o: Oneshot; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive.} =
+  if cancelled(stop): return wrCancelled
   acquire(o.lock)
   let state = o.state
   release(o.lock)
   if state == 1: return wrReady
   if state == 2: return wrClosed
   var node = default(WaitNode)
-  parkOn(node, addr o.lock, addr o.q, tok, d, o.state != 0)
+  parkOn(node, addr o.lock, addr o.q, stop, deadline, o.state != 0)
   result = WaitResult(node.res)
   if result == wrReady:
     acquire(o.lock)
@@ -271,27 +271,27 @@ proc close*(c: nil Chan) =
   resumeList(r)
   resumeList(s)
 
-proc send*(c: nil Chan; src: pointer; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive.} =
+proc send*(c: nil Chan; src: pointer; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive.} =
   if c == nil: return wrClosed
   result = wrReady
   while true:
-    if cancelled(tok): return wrCancelled
+    if cancelled(stop): return wrCancelled
     if trySend(c, src): return wrReady
     if isClosed(c): return wrClosed
     var node = default(WaitNode)
-    parkOn(node, addr c.lock, addr c.sendq, tok, d, c.closed or c.count < c.cap)
+    parkOn(node, addr c.lock, addr c.sendq, stop, deadline, c.closed or c.count < c.cap)
     let r = WaitResult(node.res)
     if r != wrReady: return r
 
-proc recv*(c: nil Chan; dst: pointer; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive.} =
+proc recv*(c: nil Chan; dst: pointer; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive.} =
   if c == nil: return wrClosed
   result = wrReady
   while true:
-    if cancelled(tok): return wrCancelled
+    if cancelled(stop): return wrCancelled
     if tryRecv(c, dst): return wrReady
     if isClosed(c): return wrClosed
     var node = default(WaitNode)
-    parkOn(node, addr c.lock, addr c.recvq, tok, d, c.closed or c.count > 0)
+    parkOn(node, addr c.lock, addr c.recvq, stop, deadline, c.closed or c.count > 0)
     let r = WaitResult(node.res)
     if r != wrReady: return r
 
@@ -333,18 +333,18 @@ proc tryRecv*[T](c: Channel[T]; v: var T): bool =
   requirePlainData(T)
   result = tryRecv(c.raw, addr v)
 
-proc send*[T](c: Channel[T]; v: T; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive.} =
+proc send*[T](c: Channel[T]; v: T; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive.} =
   ## Parks while the channel is full.
   requirePlainData(T)
   var x = v
-  result = send(c.raw, addr x, d, tok)
+  result = send(c.raw, addr x, deadline, stop)
 
-proc recv*[T: HasDefault](c: Channel[T]; d: Deadline; tok: nil CancelToken = nil): Received[T] {.passive.} =
+proc recv*[T: HasDefault](c: Channel[T]; deadline: Deadline; stop: nil CancelToken = nil): Received[T] {.passive.} =
   ## The next value, parking while the channel is empty; wrClosed once it is
   ## closed and drained.
   requirePlainData(T)
   result = default(Received[T])
-  result.res = recv(c.raw, addr result.value, d, tok)
+  result.res = recv(c.raw, addr result.value, deadline, stop)
 
 proc newPromise*[T](): Promise[T] =
   ## Two references: the producer's and the consumer's; each `release`s.
@@ -360,8 +360,8 @@ proc fulfil*[T](p: Promise[T]; v: T): bool =
 proc abandon*[T](p: Promise[T]) = abandon(p.raw)
 proc release*[T](p: Promise[T]) = release(p.raw)
 
-proc wait*[T: HasDefault](p: Promise[T]; d: Deadline; tok: nil CancelToken = nil): Received[T] {.passive.} =
+proc wait*[T: HasDefault](p: Promise[T]; deadline: Deadline; stop: nil CancelToken = nil): Received[T] {.passive.} =
   requirePlainData(T)
   result = default(Received[T])
-  result.res = wait(p.raw, d, tok)
+  result.res = wait(p.raw, deadline, stop)
   if result.res == wrReady: copyMem(addr result.value, payload(p.raw), sizeof(T))

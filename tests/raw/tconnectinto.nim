@@ -16,7 +16,7 @@ proc main() {.passive.} =
   raw.timeoutMs = 73
   let stopped = newCancelToken()
   cancel(stopped)
-  assert connectInto(addr raw, destination, tok=stopped) == ECancelled, "cancelled raw TCP construction"
+  assert connectInto(addr raw, destination, stop=stopped) == ECancelled, "cancelled raw TCP construction"
   assert not raw.isOpen and raw.timeoutMs == 73, "cancelled construction preserves timeout"
   assert connectInto(addr raw, destination, deadline=afterMs(0)) == IoTimedOut, "expired raw TCP construction"
   assert connectInto(addr raw, default(SocketAddress)) == InvalidInput, "invalid address rejection"
@@ -57,7 +57,7 @@ proc main() {.passive.} =
   var addrs = default(array[MaxAddrs, SockAddrBuf])
   addrs[0].len = 77
   let outp = resolver.resolveBuffer(addrs)
-  assert resolver.resolveAsync("127.0.0.1", 0, SOCK_STREAM, 0.cint, outp, tok=stopped) == ECancelled, "numeric DNS cancellation"
+  assert resolver.resolveAsync("127.0.0.1", 0, SOCK_STREAM, 0.cint, outp, stop=stopped) == ECancelled, "numeric DNS cancellation"
   assert resolver.resolveAsync("127.0.0.1", 0, SOCK_STREAM, 0.cint, outp, deadline=afterMs(0)) == IoTimedOut, "numeric DNS deadline"
   assert resolver.resolveAsync("127.0.0.1\0ignored", 0, SOCK_STREAM, 0.cint, outp) == InvalidInput, "embedded NUL DNS rejection"
   assert addrs[0].len == 77, "rejected DNS preserves output"
@@ -88,7 +88,7 @@ proc main() {.passive.} =
   assert not localRaw.isOpen and localRaw.timeoutMs == 0
   let stoppedAccept = newCancelToken()
   cancel(stoppedAccept)
-  assert acceptUnixInto(addr localRaw, addr localListener, tok=stoppedAccept) == ECancelled
+  assert acceptUnixInto(addr localRaw, addr localListener, stop=stoppedAccept) == ECancelled
   release(stoppedAccept)
   assert nativeHandle(localListener) == listenerFd and not localRaw.isOpen
   assert connectUnixInto(addr localRaw, "") == InvalidInput

@@ -35,7 +35,7 @@ type
     code*: int
 
   DialStream* = proc (context: pointer; destination: Endpoint; deadline: Deadline;
-                      tok: nil CancelToken): Dialed {.nimcall, passive.}
+                      stop: nil CancelToken): Dialed {.nimcall, passive.}
 
   Dialer* = object
     ## `context` belongs to whoever made the dialer and must outlive every
@@ -59,11 +59,11 @@ proc prepareDirect(fd: cint; context: pointer): bool {.nimcall.} =
   if result and d.mark != 0 and not setMark(fd, d.mark): result = false
 
 proc directStream(context: pointer; destination: Endpoint; deadline: Deadline;
-                  tok: nil CancelToken): Dialed {.nimcall, passive.} =
+                  stop: nil CancelToken): Dialed {.nimcall, passive.} =
   let d = cast[ptr DirectDialer](context)
   result = Dialed(fd: -1, code: InvalidInput)
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   let until = limit(d.timeoutMs, deadline)
   var addrs {.noinit.}: array[MaxAddrs, SockAddrBuf]
   var n = endpointAddrs(destination, addrs)
@@ -72,7 +72,7 @@ proc directStream(context: pointer; destination: Endpoint; deadline: Deadline;
   if named:
     host = hostString(destination)
     n = resolveAsync(host, destination.port, SOCK_STREAM, 0.cint,
-                     resolveBuffer(addrs), until, tok)
+                     resolveBuffer(addrs), until, stop)
     if n <= 0:
       result.code = if n < 0: n else: DnsNoAddresses
       return
@@ -80,7 +80,7 @@ proc directStream(context: pointer; destination: Endpoint; deadline: Deadline;
     return
   var i = 0
   while i < n and i < addrs.len:
-    if cancelled(tok):
+    if cancelled(stop):
       result.code = ECancelled
       break
     var pending = false
@@ -90,17 +90,17 @@ proc directStream(context: pointer; destination: Endpoint; deadline: Deadline;
       result.code = error
     else:
       var outcome = 0
-      if pending: parkConnectOutcome(fd, until, tok, outcome)
-      if outcome == 0 and not cancelled(tok):
+      if pending: parkConnectOutcome(fd, until, stop, outcome)
+      if outcome == 0 and not cancelled(stop):
         result = Dialed(fd: fd, code: 0)
         return
       closeFd(fd)
-      result.code = if cancelled(tok): ECancelled else: outcome
+      result.code = if cancelled(stop): ECancelled else: outcome
     i = i + 1
   # A name whose every address refused may have moved: ask again next time.
   # A dial cut short by a cancel, the deadline or a stop says nothing about
   # the addresses.
-  if named and not cancelled(tok) and not expired(until) and not stopping():
+  if named and not cancelled(stop) and not expired(until) and not stopping():
     forgetHost(host, SOCK_STREAM, 0.cint)
 
 proc dialer*(d: ptr DirectDialer): Dialer =
@@ -110,9 +110,9 @@ proc dialer*(d: ptr DirectDialer): Dialer =
 proc isSet*(d: Dialer): bool {.inline.} = d.stream != nil and d.context != nil
 
 proc dialStream*(d: Dialer; destination: Endpoint; deadline: Deadline = never;
-                 tok: nil CancelToken = nil): Dialed {.passive.} =
+                 stop: nil CancelToken = nil): Dialed {.passive.} =
   ## Connect to `destination` the way this dialer does it.
   let how = d.stream
   let context = d.context
   if how == nil or context == nil: result = Dialed(fd: -1, code: InvalidInput)
-  else: result = how(context, destination, deadline, tok)
+  else: result = how(context, destination, deadline, stop)

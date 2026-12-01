@@ -85,15 +85,15 @@ proc unlinkPath(path: string) =
 
 proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
                       streamTimeoutMs = DefaultTimeoutMs;
-                      tok: nil CancelToken = nil; deadline = never): int {.passive.} =
+                      deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Open a closed stable owner; failure preserves it and its timeout setting.
   ## `timeoutMs` bounds the connect within `deadline` (0: no limit). A
   ## listener whose backlog is full (EAGAIN on Linux) is asked again until
   ## then.
   if isOpen(stream[]): return ResourceBusy
-  retain(tok)
-  defer: release(tok)
-  if cancelled(tok): return ECancelled
+  retain(stop)
+  defer: release(stop)
+  if cancelled(stop): return ECancelled
   if stopping(): return ResourceClosed
   let a = unixAddress(path)
   if not isValid(a): return InvalidInput
@@ -108,7 +108,7 @@ proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
     if err == EAgain:
       # Linux: the listener's backlog is full and this socket is not
       # connecting. Ask again shortly, until the deadline.
-      let gaveUp = if cancelled(tok): ECancelled
+      let gaveUp = if cancelled(stop): ECancelled
                    elif stopping(): ResourceClosed
                    elif expired(endAt): IoTimedOut
                    else: 0
@@ -122,25 +122,25 @@ proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
       discard closeRaw(fd)
       return -err
     var code = 0
-    parkConnectOutcome(fd, endAt, tok, code)
+    parkConnectOutcome(fd, endAt, stop, code)
     if code != 0:
       closeFd(fd)
       return code
     break
-  if cancelled(tok) or stopping():
+  if cancelled(stop) or stopping():
     closeFd(fd)
-    return (if cancelled(tok): ECancelled else: ResourceClosed)
+    return (if cancelled(stop): ECancelled else: ResourceClosed)
   stream.socket = ownedSocket(fd)
   stream.timeoutMs = streamTimeoutMs
   result = 0
 
 template connectUnix*(path: string; timeoutMs = 10_000;
                       streamTimeoutMs = DefaultTimeoutMs;
-                      tok: nil CancelToken = nil; deadline: Deadline = never): UnixStream =
+                      deadline: Deadline = never; stop: nil CancelToken = nil): UnixStream =
   block:
     let name = path
     var owner = default(UnixStream)
-    discard connectUnixInto(addr owner, name, timeoutMs, streamTimeoutMs, tok, deadline)
+    discard connectUnixInto(addr owner, name, timeoutMs, streamTimeoutMs, deadline, stop)
     owner
 
 proc takeUnixListener*(listener: UnixListenerPtr): UnixListener =
@@ -201,26 +201,26 @@ proc listenUnix*(path: string; backlog = 1024): UnixListener =
 
 proc acceptUnixInto*(stream: UnixStreamPtr; listener: UnixListenerPtr;
                      streamTimeoutMs = DefaultTimeoutMs;
-                     deadline: Deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+                     deadline: Deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## A cancelled wait preserves the listener. Failure preserves the output owner.
   ## Both owners stay stable until completion; one accept per listener per loop.
   if isOpen(stream[]): return ResourceBusy
   if not listener[].isOpen: return ResourceClosed
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   var fd = 0
-  acceptCancellable(listener[].fd, deadline, tok, fd)
+  acceptCancellable(listener[].fd, deadline, stop, fd)
   if fd < 0: return fd
   stream.socket = ownedSocket(cint(fd))
   stream.timeoutMs = streamTimeoutMs
   result = 0
 
 template accept*(l: UnixListener; streamTimeoutMs = DefaultTimeoutMs;
-                 deadline: Deadline = never; tok: nil CancelToken = nil): UnixStream =
+                 deadline: Deadline = never; stop: nil CancelToken = nil): UnixStream =
   block:
     var listener = l                # borrowed descriptor; not a second owner
     var stream = default(UnixStream)
-    discard acceptUnixInto(addr stream, addr listener, streamTimeoutMs, deadline, tok)
+    discard acceptUnixInto(addr stream, addr listener, streamTimeoutMs, deadline, stop)
     stream
 
 proc runHandler(fd: cint; h: UnixHandler; timeoutMs: int) {.passive.} =
@@ -256,24 +256,24 @@ proc closeNow*(l: var UnixListener) =
     unlinkPath(l.path)
     l.path = ""
 
-proc recvInto*(s: UnixStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+proc recvInto*(s: UnixStreamPtr; buf: var openArray[byte]; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Up to `buf.len` bytes: how many, 0 at EOF, <0 on an error or timeout.
-  result = fdRecv(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
-proc sendFrom*(s: UnixStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
+  result = fdRecv(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, stop)
+proc sendFrom*(s: UnixStreamPtr; data: openArray[byte]; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Some of `data`, at least one byte: how many, <0 on an error or timeout.
-  result = fdSend(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
-proc recvVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdRecvv(s.fd, s.timeoutMs, iov, count, deadline, tok)
-proc sendVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdSendv(s.fd, s.timeoutMs, iov, count, deadline, tok)
-proc readExactly*(s: UnixStreamPtr; buf: var openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+  result = fdSend(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, stop)
+proc recvVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
+  result = fdRecvv(s.fd, s.timeoutMs, iov, count, deadline, stop)
+proc sendVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
+  result = fdSendv(s.fd, s.timeoutMs, iov, count, deadline, stop)
+proc readExactly*(s: UnixStreamPtr; buf: var openArray[byte]; deadline = never; stop: nil CancelToken = nil): bool {.passive.} =
   ## All of `buf` and never more: what follows stays in the socket.
-  result = fdReadExactly(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, tok)
-proc writeAll*(s: UnixStreamPtr; data: openArray[byte]; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
-  result = fdWriteAll(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, tok)
-proc write*(s: UnixStreamPtr; data: string; deadline = never; tok: nil CancelToken = nil): bool {.passive.} =
+  result = fdReadExactly(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, stop)
+proc writeAll*(s: UnixStreamPtr; data: openArray[byte]; deadline = never; stop: nil CancelToken = nil): bool {.passive.} =
+  result = fdWriteAll(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, stop)
+proc write*(s: UnixStreamPtr; data: string; deadline = never; stop: nil CancelToken = nil): bool {.passive.} =
   var bytes = data
-  result = bytes.len == 0 or fdWriteAll(s.fd, s.timeoutMs, cast[pointer](bytes.toCString), bytes.len, deadline, tok)
+  result = bytes.len == 0 or fdWriteAll(s.fd, s.timeoutMs, cast[pointer](bytes.toCString), bytes.len, deadline, stop)
 proc shutdown*(s: UnixStreamPtr; how = shutWrite) = fdShutdown(s.fd, ord(how))
 proc shutdownWrite*(s: UnixStreamPtr) = fdShutdown(s.fd, 1)
 proc interrupt*(s: UnixStreamPtr) =
@@ -286,10 +286,10 @@ proc close*(s: UnixStreamPtr) =
     closeFd(takeHandle(s.socket))
 
 template recv*(s: UnixStreamPtr; buf: var openArray[byte]; deadline: Deadline =
-  never; tok: nil CancelToken = nil): int = recvInto(s, buf, deadline, tok)
+  never; stop: nil CancelToken = nil): int = recvInto(s, buf, deadline, stop)
 
 template send*(s: UnixStreamPtr; buf: openArray[byte]; deadline: Deadline =
-  never; tok: nil CancelToken = nil): int = sendFrom(s, buf, deadline, tok)
+  never; stop: nil CancelToken = nil): int = sendFrom(s, buf, deadline, stop)
 
 
 # ---------------------------------------------------------------- datagrams
@@ -310,11 +310,11 @@ proc bindUnixDatagram*(path: string; timeoutMs = DefaultTimeoutMs): UnixDatagram
   setNonblock(fd)
   result.socket = ownedSocket(fd)
 
-proc sendTo*(u: UnixDatagram; data: openArray[byte]; to: SocketAddress; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdSendTo(u.fd, AfUnix, u.timeoutMs, dataPtr(data), data.len, to, deadline, tok)
+proc sendTo*(u: UnixDatagram; data: openArray[byte]; to: SocketAddress; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
+  result = fdSendTo(u.fd, AfUnix, u.timeoutMs, dataPtr(data), data.len, to, deadline, stop)
 
-proc recvFrom*(u: UnixDatagram; buf: var openArray[byte]; src: var SocketAddress; deadline = never; tok: nil CancelToken = nil): int {.passive.} =
-  result = fdRecvFrom(u.fd, u.timeoutMs, dataPtr(buf), buf.len, addr src, deadline, tok)
+proc recvFrom*(u: UnixDatagram; buf: var openArray[byte]; src: var SocketAddress; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
+  result = fdRecvFrom(u.fd, u.timeoutMs, dataPtr(buf), buf.len, addr src, deadline, stop)
 
 proc close*(u: var UnixDatagram) =
   if u.fd >= 0:

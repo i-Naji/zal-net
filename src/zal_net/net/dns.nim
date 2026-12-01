@@ -220,16 +220,16 @@ proc forgetHost*(host: string; sockType, family: cint) =
 
 proc resolveAsync*(host: string; port: uint16; sockType, family: cint;
                    outp: ptr UncheckedArray[SockAddrBuf]; deadline = never;
-                   tok: nil CancelToken = nil): int {.passive.} =
+                   stop: nil CancelToken = nil): int {.passive.} =
   ## Up to MaxAddrs addresses for `host`, families alternating;
   ## negative failure/cancellation/timeout.
   ## Failure leaves the caller's output unchanged. Numeric hosts resolve inline and
   ## cached names from the cache; others run on the blocking pool while
   ## this passive proc stays parked.
   result = 0
-  retain(tok)
-  defer: release(tok)
-  if cancelled(tok): return ECancelled
+  retain(stop)
+  defer: release(stop)
+  if cancelled(stop): return ECancelled
   if stopping(): return ResourceClosed
   if expired(deadline): return IoTimedOut
   if not validHost(host): return InvalidInput
@@ -243,7 +243,7 @@ proc resolveAsync*(host: string; port: uint16; sockType, family: cint;
   if r == nil: return InvalidInput
   result = ResourceClosed
   if spawnBlocking(addr r.job):
-    let outcome = awaitJob(addr r.job, deadline, tok)
+    let outcome = awaitJob(addr r.job, deadline, stop)
     if outcome == wrReady:
       cacheStore(r)
       for i in 0 ..< r.n:

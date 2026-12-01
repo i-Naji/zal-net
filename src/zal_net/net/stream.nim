@@ -55,9 +55,9 @@ type
     ## Token-aware custom streams keep their owner usable after a cancelled
     ## wait. A copy/relay with a token rejects unsupported streams before I/O.
     proc recvInto(s: Self; buf: var openArray[byte]; deadline: Deadline;
-                  tok: nil CancelToken): int {.passive.}
+                  stop: nil CancelToken): int {.passive.}
     proc sendFrom(s: Self; data: openArray[byte]; deadline: Deadline;
-                  tok: nil CancelToken): int {.passive.}
+                  stop: nil CancelToken): int {.passive.}
 
 
 type
@@ -236,7 +236,7 @@ proc direction[A: ByteStream; B: ByteStream](src: A; dst: B; act: ptr int64; idl
     result = plainCopy(src, dst, act, idleMs, tokens)
 
 proc copy*[A: ByteStream; B: ByteStream](src: A; dst: B; idleMs = 0; splice = true;
-                                       tok: nil CancelToken = nil; sourceStop: nil CancelToken = nil;
+                                       stop: nil CancelToken = nil; sourceStop: nil CancelToken = nil;
                                        destinationStop: nil CancelToken = nil): CopyStats {.passive.} =
   ## Everything from `src` to `dst` until `src` ends (`error` 0) or an
   ## operation fails. `idleMs` > 0 fails it after that long without
@@ -244,10 +244,10 @@ proc copy*[A: ByteStream; B: ByteStream](src: A; dst: B; idleMs = 0; splice = tr
   ## `dst`: call `shutdownWrite` or `close` after. Native socket adapters may
   ## supply retained source/destination stop tokens to drain either owner.
   when not (A is CancellableByteStream and B is CancellableByteStream):
-    if tok != nil: return CopyStats(error: NotSupported)
+    if stop != nil: return CopyStats(error: NotSupported)
   when not ((A is TcpStreamPtr or A is UnixStreamPtr) and (B is TcpStreamPtr or B is UnixStreamPtr)):
     if sourceStop != nil or destinationStop != nil: return CopyStats(error: NotSupported)
-  let tokens = ioCancellation(tok, sourceStop, destinationStop)
+  let tokens = ioCancellation(stop, sourceStop, destinationStop)
   retain(tokens)
   defer: release(tokens)
   var act = 0'i64
@@ -270,15 +270,15 @@ proc finishDir[A: DuplexStream; B: DuplexStream](src: A; dst: B; r: CopyStats) =
     interrupt(dst)
 
 proc backward[A: DuplexStream; B: DuplexStream](a: A; b: B; st: ptr RelayState; idleMs: int;
-                                                splice: bool; tok: nil CancelToken) {.passive.} =
-  let tokens = ioCancellation(tok)
+                                                splice: bool; stop: nil CancelToken) {.passive.} =
+  let tokens = ioCancellation(stop)
   let r = direction(b, a, addr st.act, idleMs, splice, tokens)
   finishDir(b, a, r)
   st.back = r
   setEvent(addr st.done)
 
 proc relay*[A: DuplexStream; B: DuplexStream](a: A; b: B; idleMs = 60_000; splice = true;
-                                           tok: nil CancelToken = nil): RelayStats {.passive.} =
+                                           stop: nil CancelToken = nil): RelayStats {.passive.} =
   ## Both directions between `a` and `b` at once (the second in its own
   ## task) until both have ended. An end of stream is forwarded as a
   ## half-close; an error ends both directions. Idle means neither
@@ -288,19 +288,19 @@ proc relay*[A: DuplexStream; B: DuplexStream](a: A; b: B; idleMs = 60_000; splic
   ## outside, pass a token or `interrupt` either stream. Cancellation ends
   ## the compound relay and interrupts both sides, then drains both pumps.
   when not (A is CancellableByteStream and B is CancellableByteStream):
-    if tok != nil:
+    if stop != nil:
       return RelayStats(aToB: CopyStats(error: NotSupported), bToA: CopyStats(error: NotSupported))
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   let st = cast[ptr RelayState](alloc0(sizeof(RelayState)))
   if st == nil:
     return RelayStats(aToB: CopyStats(error: -12), bToA: CopyStats(error: -12))   # ENOMEM
   touchIo(addr st.act)
-  if not trySpawnTask(backward(a, b, st, idleMs, splice, tok)):
+  if not trySpawnTask(backward(a, b, st, idleMs, splice, stop)):
     dealloc(st)
     result = RelayStats(aToB: CopyStats(error: ECancelled), bToA: CopyStats(error: ECancelled))
     return
-  let tokens = ioCancellation(tok)
+  let tokens = ioCancellation(stop)
   let r = direction(a, b, addr st.act, idleMs, splice, tokens)
   finishDir(a, b, r)
   # Runtime cancellation can wake this wait before the sibling exits. Retain

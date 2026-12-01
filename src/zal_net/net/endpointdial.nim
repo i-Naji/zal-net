@@ -15,13 +15,13 @@ proc endpointAddrs*(d: Endpoint; outp: var array[MaxAddrs, SockAddrBuf]): int =
   if endpointSockAddr(d, 0.cint, outp[0]): result = 1
 
 template dialEndpointInline*(d: Endpoint; noDelay: bool; timeoutMs: int; outFd: var cint;
-                             deadline: Deadline = never; tok: nil CancelToken = nil) =
+                             deadline: Deadline = never; stop: nil CancelToken = nil) =
   ## Connect to `d` inline in the caller's passive frame: `outFd` is the
   ## connected socket or -1. Resolution and every connection attempt share
   ## one timeout/deadline budget (`timeoutMs` 0: no limit). Cancellation
   ## does not transfer a socket.
   block:
-    let endpointToken = tok
+    let endpointToken = stop
     retain(endpointToken)
     let endpointDeadline = limit(timeoutMs, deadline)
     var dAddrs {.noinit.}: array[MaxAddrs, SockAddrBuf]
@@ -41,7 +41,7 @@ template dialEndpointInline*(d: Endpoint; noDelay: bool; timeoutMs: int; outFd: 
     release(endpointToken)
 
 proc dialEndpoint*(d: Endpoint; noDelay = true; timeoutMs = 10_000;
-                   deadline = never; tok: nil CancelToken = nil): cint {.passive.} =
+                   deadline = never; stop: nil CancelToken = nil): cint {.passive.} =
   var fd: cint = -1
-  dialEndpointInline(d, noDelay, timeoutMs, fd, deadline, tok)
+  dialEndpointInline(d, noDelay, timeoutMs, fd, deadline, stop)
   result = fd

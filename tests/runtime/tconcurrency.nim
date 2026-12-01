@@ -45,7 +45,7 @@ proc delayed(argument: int): int {.nimcall.} =
   result = argument
 
 proc abandoning(tok: CancelToken) {.passive.} =
-  let outcome = offload(delayed, 250, tok=tok)
+  let outcome = offload(delayed, 250, stop=tok)
   abandonedCode = outcome.code
   setEvent(addr abandonedDone)
 
@@ -110,7 +110,7 @@ proc exercise() {.passive.} =
   assert result.code == 0 and result.value == 42
   let tok = newCancelToken()
   cancel(tok)
-  assert offload(double, 5, tok=tok).code == ECancelled
+  assert offload(double, 5, stop=tok).code == ECancelled
   release(tok)
   assert offload(double, 5, deadline=afterMs(0)).code == IoTimedOut
   let pendingToken = newCancelToken()

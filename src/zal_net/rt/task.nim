@@ -85,9 +85,9 @@ proc leave(s: Scope) =
   release(s.lock)
   release(s)
 
-proc waitAll*(s: Scope; d: Deadline): WaitResult {.passive.} =
+proc waitAll*(s: Scope; deadline: Deadline): WaitResult {.passive.} =
   ## Wait until the scope has no live task.
-  result = wait(addr s.idle, d)
+  result = wait(addr s.idle, deadline)
 
 proc close*(s: Scope; grace: Deadline): WaitResult {.passive.} =
   ## Wait up to `grace` for the tasks; then cancel the rest and wait for
@@ -157,16 +157,16 @@ proc finished*(t: Task): bool = isSet(addr t.done)
 proc code*(t: Task): int {.inline.} = t.code
   ## The body's result, once `finished`.
 
-proc join*(t: Task; d: Deadline; tok: nil CancelToken = nil): WaitResult {.passive.} =
+proc join*(t: Task; deadline: Deadline; stop: nil CancelToken = nil): WaitResult {.passive.} =
   ## Wait for the task to finish.
-  result = wait(addr t.done, d, tok)
+  result = wait(addr t.done, deadline, stop)
 
-proc cancelAndJoin*(t: Task; d: Deadline): WaitResult {.passive.} =
+proc cancelAndJoin*(t: Task; deadline: Deadline): WaitResult {.passive.} =
   cancel(t.tok)
-  result = wait(addr t.done, d)
+  result = wait(addr t.done, deadline)
 
-proc sleepUntil*(d: Deadline; tok: CancelToken): WaitResult {.passive.} =
-  ## A sleep that a cancel ends early: wrTimedOut when `d` passed (the
+proc sleepUntil*(deadline: Deadline; stop: CancelToken): WaitResult {.passive.} =
+  ## A sleep that a cancel ends early: wrTimedOut when `deadline` passed (the
   ## normal outcome), wrCancelled when the token fired first.
   var n = default(Notify)
-  result = wait(addr n, d, tok)
+  result = wait(addr n, deadline, stop)

@@ -7,7 +7,7 @@ import zal_net/private/core/iocancel
 export Deadline, IoEvents, CancelToken
 
 template parkIo*(fd: cint; events: IoEvents; deadline: Deadline;
-                 outcome: var int; tok: nil CancelToken = nil) =
+                 outcome: var int; stop: nil CancelToken = nil) =
   ## Flat in the enclosing passive frame. Cancellation is noticed through
   ## bounded poll deadlines: about 10 ms plus scheduling delay. The last
   ## poll completes before the retained token is released. Nil keeps the
@@ -15,7 +15,7 @@ template parkIo*(fd: cint; events: IoEvents; deadline: Deadline;
   ## Positive readiness is a hint: retry the syscall and park again after
   ## IoAgain. In particular, a stale readiness hint can precede cancellation.
   block:
-    let waitToken = tok
+    let waitToken = stop
     retain(waitToken)
     parkCancellable(fd, events, deadline, waitToken, outcome)
     release(waitToken)

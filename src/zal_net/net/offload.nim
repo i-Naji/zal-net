@@ -31,12 +31,12 @@ proc rawJob[A, R](work: ptr Work[A, R]): JobPtr {.inline.} = addr work.job
 proc value[A, R](work: ptr Work[A, R]): R {.inline.} = work.value
 
 template offload*[A; R: HasDefault](fn: OffloadFn[A, R]; argument: A; deadline: Deadline = never;
-                       tok: nil CancelToken = nil): OffloadResult[R] =
+                       stop: nil CancelToken = nil): OffloadResult[R] =
   block:
     requirePlainData(A)
     requirePlainData(R)
     var outcome = default(OffloadResult[R])
-    let cancel = tok
+    let cancel = stop
     let until = deadline
     if stopping() or blockingPoolClosing(): outcome.code = ResourceClosed
     elif cancelled(cancel): outcome.code = ECancelled

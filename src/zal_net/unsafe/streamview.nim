@@ -11,10 +11,10 @@ export time, errors
 
 type
   StreamOps* = object
-    recv*: proc (ctx: pointer; buf: var openArray[byte]; until: Deadline;
-                 tok: nil CancelToken): int {.nimcall, passive.}
-    send*: proc (ctx: pointer; data: openArray[byte]; until: Deadline;
-                 tok: nil CancelToken): int {.nimcall, passive.}
+    recv*: proc (ctx: pointer; buf: var openArray[byte]; deadline: Deadline;
+                 stop: nil CancelToken): int {.nimcall, passive.}
+    send*: proc (ctx: pointer; data: openArray[byte]; deadline: Deadline;
+                 stop: nil CancelToken): int {.nimcall, passive.}
     shutdownWrite*: proc (ctx: pointer) {.nimcall.}
     interrupt*: proc (ctx: pointer) {.nimcall.}
 
@@ -29,29 +29,29 @@ proc unsafeBorrowStream*(context: pointer; ops: StreamOpsPtr): StreamView =
 func isOpen*(s: StreamView): bool {.inline.} = s.ops != nil and s.context != nil
 
 proc recvInto*(s: StreamView; buf: var openArray[byte]; deadline = never;
-               tok: nil CancelToken = nil): int {.passive.} =
+               stop: nil CancelToken = nil): int {.passive.} =
   ## Up to `buf.len` bytes: how many, 0 at the end of the stream, <0 on an
   ## error or timeout.
   if buf.len == 0: return 0
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   let table = s.ops
   let context = s.context
   if table == nil or context == nil: return ResourceClosed
-  if cancelled(tok): return ECancelled
-  result = table.recv(context, buf, deadline, tok)
+  if cancelled(stop): return ECancelled
+  result = table.recv(context, buf, deadline, stop)
 
 proc sendFrom*(s: StreamView; data: openArray[byte]; deadline = never;
-               tok: nil CancelToken = nil): int {.passive.} =
+               stop: nil CancelToken = nil): int {.passive.} =
   ## Some of `data`, at least one byte: how many, <0 on an error or timeout.
   if data.len == 0: return 0
-  retain(tok)
-  defer: release(tok)
+  retain(stop)
+  defer: release(stop)
   let table = s.ops
   let context = s.context
   if table == nil or context == nil: return ResourceClosed
-  if cancelled(tok): return ECancelled
-  result = table.send(context, data, deadline, tok)
+  if cancelled(stop): return ECancelled
+  result = table.send(context, data, deadline, stop)
 
 proc shutdownWrite*(s: StreamView) =
   let table = s.ops

@@ -61,11 +61,11 @@ proc initialized[T](slot: Slot[T]): bool = slot.initialized
 proc rawPromise[T](slot: Slot[T]): Promise[T] {.inline.} = slot.result
 
 template wait*[T: HasDefault](slot: Slot[T]; deadline: Deadline = never;
-                  tok: nil CancelToken = nil): Received[T] =
+                  stop: nil CancelToken = nil): Received[T] =
   block:
     requirePlainData(T)
     let held = slot
     var received = default(Received[T])
     if not initialized(held): received.res = wrClosed
-    else: received = wait(rawPromise(held), deadline, tok)
+    else: received = wait(rawPromise(held), deadline, stop)
     received

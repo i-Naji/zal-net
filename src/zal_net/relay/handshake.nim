@@ -7,15 +7,15 @@ import zal_net/private/core/iocancel
 import zal_net/relay/conn
 
 template fillTo*(r: Relay; d: DirectionPtr; want: int; deadline: Deadline; res: var int; ok: var bool;
-                 tok: nil CancelToken = nil) =
+                 stop: nil CancelToken = nil) =
   ## Buffer at least `want` bytes after d.off. Extra bytes stay buffered.
-  ## Progress does not extend `deadline`. Cancelling `tok` ends the wait with
-  ## `res` = ECancelled; the caller keeps `tok` alive until this returns. The
+  ## Progress does not extend `deadline`. Cancelling `stop` ends the wait with
+  ## `res` = ECancelled; the caller keeps `stop` alive until this returns. The
   ## arguments are evaluated once (a template would otherwise re-evaluate
   ## `want` on every pass).
   let ftWant = want
   let ftDeadline = deadline
-  let ftToken = tok
+  let ftToken = stop
   ok = ensurePayload(d)
   while ok and d.fill - d.off < ftWant:
     let room = BufCap - d.fill
@@ -33,12 +33,12 @@ template fillTo*(r: Relay; d: DirectionPtr; want: int; deadline: Deadline; res: 
       break
 
 template sendAll*(r: Relay; fd: cint; p0: pointer; n0: int; res: var int; ok: var bool;
-                  tok: nil CancelToken = nil) =
+                  stop: nil CancelToken = nil) =
   ## All `n0` bytes at `p0`, waiting up to the relay's idle limit for each
-  ## bit of room (no limit when it is 0). Cancelling `tok` ends a wait with
+  ## bit of room (no limit when it is 0). Cancelling `stop` ends a wait with
   ## `res` = ECancelled.
   block:
-    let saToken = tok
+    let saToken = stop
     let saBase = cast[int](p0)
     let saLen = n0
     var sentOff = 0

@@ -11,13 +11,13 @@ import zal_net/private/core/iocancel
 
 template dialInline*(addrs: var array[MaxAddrs, SockAddrBuf]; n: int; noDelay: bool;
                      timeoutMs: int; outFd: var cint; deadline: Deadline = never;
-                     tok: nil CancelToken = nil) =
+                     stop: nil CancelToken = nil) =
   ## Connect to the first reachable address, parking in the enclosing
   ## passive proc: no extra frame and no pool round trip per dial.
   ## `timeoutMs` bounds all attempts together (0: no limit).
   block:
     outFd = -1
-    let dialToken = tok
+    let dialToken = stop
     retain(dialToken)
     let dialDeadline = limit(timeoutMs, deadline)
     var dialPending = false
@@ -35,20 +35,20 @@ template dialInline*(addrs: var array[MaxAddrs, SockAddrBuf]; n: int; noDelay: b
     release(dialToken)
 
 proc dialHost*(host: string; port: uint16; noDelay = true; timeoutMs = 10_000;
-               deadline = never; tok: nil CancelToken = nil): cint {.passive.} =
+               deadline = never; stop: nil CancelToken = nil): cint {.passive.} =
   ## Resolve `host` and connect: the socket or -1. `timeoutMs` bounds
   ## resolving and connecting together (0: no limit).
-  retain(tok)
-  defer: release(tok)
-  if cancelled(tok): return -1
+  retain(stop)
+  defer: release(stop)
+  if cancelled(stop): return -1
   let endAt = limit(timeoutMs, deadline)
   var addrs {.noinit.}: array[MaxAddrs, SockAddrBuf]
   let n = resolveAsync(host, port, SOCK_STREAM, 0.cint,
-                       resolveBuffer(addrs), endAt, tok)
+                       resolveBuffer(addrs), endAt, stop)
   var fd: cint = -1
-  dialInline(addrs, n, noDelay, timeoutMs, fd, endAt, tok)
+  dialInline(addrs, n, noDelay, timeoutMs, fd, endAt, stop)
   result = fd
 
 proc dialTcp*(host: string; port: uint16; deadline = never;
-              tok: nil CancelToken = nil): cint {.passive.} =
-  result = dialHost(host, port, true, deadline = deadline, tok = tok)
+              stop: nil CancelToken = nil): cint {.passive.} =
+  result = dialHost(host, port, true, deadline = deadline, stop = stop)

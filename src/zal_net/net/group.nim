@@ -15,7 +15,7 @@ type
   TaskStartResult* = object
     value*: nil TaskRef
     code*: int
-  GroupFn*[A] = proc (tok: CancelToken; argument: A): int {.nimcall, passive.}
+  GroupFn*[A] = proc (stop: CancelToken; argument: A): int {.nimcall, passive.}
   Payload[A] = object
     argument: A
 
@@ -95,10 +95,10 @@ proc finished*(task: TaskRef): bool = finished(rawTask(task))
 proc code*(task: TaskRef): int = code(rawTask(task))
 
 template join*(handle: TaskRef; deadline: Deadline = never;
-               tok: nil CancelToken = nil): WaitResult =
+               stop: nil CancelToken = nil): WaitResult =
   block:
     let held = handle
-    join(rawTask(held), deadline, tok)
+    join(rawTask(held), deadline, stop)
 
 template waitAll*(group: Group; deadline: Deadline = never): WaitResult =
   block:
