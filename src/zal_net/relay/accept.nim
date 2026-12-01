@@ -1,7 +1,8 @@
 ## The accept loop, once: drain pending connections per readiness event,
 ## yield every AcceptBurst accepts so a flood cannot monopolize a loop, back
-## off 50 ms when out of descriptors or memory, and end on AcceptClosed
-## (`stopAccepting` or `closeListener`).
+## off 50 ms when out of descriptors or memory and 1 ms after any other
+## failed accept or park, and end on AcceptClosed (`stopAccepting` or
+## `closeListener`).
 
 import zal_net/rt
 import zal_net/raw/io
@@ -26,7 +27,13 @@ template acceptEach*(listenFd: cint; body: untyped) =
       elif aeFd == AcceptAgain:
         aeBurst = 0
         parkAccept(listenFd, aeRes)
+        # A park that failed must not turn into accept, park, accept.
+        if aeRes <= 0: parkUntil(afterMs(1))
       elif aeFd == AcceptBusy:
         parkUntil(afterMs(50))
       elif aeFd == AcceptClosed:
         break
+      else:
+        # A peer that reset before the accept, or an error that stays:
+        # retry, but never in a spin.
+        parkUntil(afterMs(1))
