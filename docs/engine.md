@@ -38,10 +38,10 @@ socket down when cancelled. A layer that counts the bytes it reads keeps a
 `countedRecv` over `fdSendInline`, and the other two call `fdShutdown`:
 
 ```nim
-proc countedRecv(ctx: pointer; buf: var openArray[byte]; until: Deadline;
-                 tok: nil CancelToken): int {.nimcall, passive.} =
+proc countedRecv(ctx: pointer; buf: var openArray[byte]; deadline: Deadline;
+                 stop: nil CancelToken): int {.nimcall, passive.} =
   let s = cast[CountedPtr](ctx)
-  fdRecvInline(s.fd, 0, dataPtr(buf), buf.len, until, result, nil, tok)
+  fdRecvInline(s.fd, 0, dataPtr(buf), buf.len, deadline, result, nil, stop)
   if result > 0: s.received += result
 
 proc countedRelease(ctx: pointer) {.nimcall.} =
@@ -101,8 +101,8 @@ connections, so it stays at two. A wait of your own is a template with `var`
 results, one loop and no passive proc under it:
 
 ```nim
-template recvExactly(fd: cint; p: pointer; n: int; dl: Deadline; stop: nil CancelToken;
-                     ok: var bool) =
+template recvExactly(fd: cint; p: pointer; n: int; deadline: Deadline;
+                     stop: nil CancelToken; ok: var bool) =
   ## `n` bytes into `p`, parking in the caller's frame.
   block:
     let total = n
@@ -110,7 +110,7 @@ template recvExactly(fd: cint; p: pointer; n: int; dl: Deadline; stop: nil Cance
     ok = true
     while got < total:
       var k = 0
-      fdRecvInline(fd, 0, cast[pointer](cast[uint](p) + uint(got)), total - got, dl, k, nil, stop)
+      fdRecvInline(fd, 0, cast[pointer](cast[uint](p) + uint(got)), total - got, deadline, k, nil, stop)
       if k <= 0:
         ok = false
         break
@@ -150,8 +150,8 @@ with that hook, `onEnd(r)`, where `r.endReason`, `r.upBytes` and
 batch.
 
 A handshake can read into the relay's own buffer: `fillTo(r, d, want,
-deadline, res, ok, tok)` reads until `want` bytes sit after `d.off`; its
-deadline, a shut-down socket or the optional `tok` ends it. `sendAll` takes
+deadline, res, ok, stop)` reads until `want` bytes sit after `d.off`; its
+deadline, a shut-down socket or the optional `stop` token ends it. `sendAll` takes
 the same optional token. With a framer
 on the source, the bytes past the handshake stay there and the framer opens
 them first, as in zal-ss's `receiveRequest`. A plain source starts from spans

@@ -69,3 +69,6 @@
 - A Unix-domain connect that finds the listener's backlog full (EAGAIN on Linux) retries until its deadline instead of reporting an unconnected socket as connected.
 - A direct dial or `dialEndpoint` that ends by a cancel, its deadline or a runtime stop keeps the name in the DNS cache; only a dial whose addresses all failed forgets it.
 - `acceptEach` backs off for a millisecond after an accept error it does not otherwise handle, or after a failed park, instead of spinning.
+- Every waiting parameter is `deadline` and then `stop`: the `Conn` operations no longer say `dl`, the raw owners, `StreamOps` and the runtime waits no longer say `tok`, `until` or `d`, and raw `connectInto`, `connect`, `connectUnixInto` and `connectUnix` take the deadline before the token.
+- Removed exports nothing used: `shutdownConn`, `readAvail`, `writeCopy`, `waitConnect`, `waitWrite`, `yieldTask` and `parkConnect` from `raw/io`, `interruptSocket` and `setBlocking` from `raw/socket`, `mutableWindow` from `buffers`, and `takeUnix` and `takeUnixListener` from `raw/unix`.
+- Every listener defaults to a backlog of `DefaultBacklog` (4096); `Conn` and the raw TCP and Unix listeners used to ask for 1024.
