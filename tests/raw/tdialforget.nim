@@ -58,7 +58,10 @@ proc main() {.passive.} =
   for i in 0 ..< fillers.len:
     if fillers[i].isOpen: close(addr fillers[i])
   closeNow(full)
-  let refused = dialStream(d, endpoint("localhost", port), afterMs(2000))
+  # Windows takes about two seconds to refuse a loopback address, which is
+  # the first dialer's own limit: a dial that ran into it keeps the name.
+  var patient = DirectDialer(noDelay: true, timeoutMs: 15000, device: "", mark: 0)
+  let refused = dialStream(dialer(addr patient), endpoint("localhost", port), afterMs(30000))
   assert refused.fd < 0 and refused.code < 0
   assert not cached(), "refused addresses kept the name"
   echo "PASS dial forgets a name only when its addresses fail"
