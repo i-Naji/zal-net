@@ -65,3 +65,4 @@
 - A `listen` or `listenUnix` that fails no longer keeps a reference to its stop token.
 - On Linux the process runner sleeps in its I/O lane once the pool has been quiet for ten milliseconds, instead of waking every millisecond; a handoff from a foreign thread or a stop request wakes it. An idle process uses a little over half the CPU it did.
 - A zero timeout means no limit everywhere: connecting raw TCP and Unix streams, `dialHost`, `dialEndpoint`, a `DirectDialer`, `waitConnect`, `readExact`, `parkReady` and its reads and writes, and a relay made with `newRelay(0)` no longer time out at once.
+- A resolved name keeps both address families when it has more than `MaxAddrs` addresses: families alternate before the list is cut, so a name with four or more AAAA records ahead of its A records still gets IPv4 tried.

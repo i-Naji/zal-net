@@ -254,21 +254,6 @@ proc attempt(r: ptr Race; sa: SocketAddress; index: int; start: Deadline; deadli
     notifyAll(addr r.kick)
   releaseRace(r)
 
-proc interleave(addrs: seq[SocketAddress]): seq[SocketAddress] =
-  ## RFC 8305: alternate families, starting with the resolver's first.
-  result = @[]
-  var a: seq[SocketAddress] = @[]
-  var b: seq[SocketAddress] = @[]
-  if addrs.len == 0: return
-  let first = family(addrs[0])
-  for x in addrs:
-    if family(x) == first: a.add x else: b.add x
-  var i = 0
-  while i < a.len or i < b.len:
-    if i < a.len: result.add a[i]
-    if i < b.len: result.add b[i]
-    i = i + 1
-
 proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
                   timeoutMs = 10_000; noDelay = true;
                   streamTimeoutMs = DefaultTimeoutMs; tok: nil CancelToken = nil;
@@ -290,9 +275,10 @@ proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
   if count < 0: return count
   if cancelled(tok): return ECancelled
   if expired(endAt): return IoTimedOut
-  var addresses: seq[SocketAddress] = @[]
-  for index in 0..<count: addresses.add SocketAddress(raw: resolved[index])
-  let addrs = interleave(addresses)
+  var ordered = default(array[MaxAddrs, SockAddrBuf])
+  let kept = interleaveFamilies(resolved.toOpenArray(0, count - 1), ordered)
+  var addrs: seq[SocketAddress] = @[]
+  for index in 0..<kept: addrs.add SocketAddress(raw: ordered[index])
   if addrs.len == 0: return DnsNoAddresses
   if addrs.len == 1:
     result = connectInto(stream, addrs[0], timeoutMs, noDelay, streamTimeoutMs, tok, endAt)

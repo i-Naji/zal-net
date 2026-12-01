@@ -226,6 +226,28 @@ proc setPort*(sa: var SockAddrBuf; port: uint16) =
   p[2] = byte(port shr 8)
   p[3] = byte(port and 0xff)
 
+proc interleaveFamilies*(src: openArray[SockAddrBuf]; outp: var openArray[SockAddrBuf]): int =
+  ## RFC 8305 order, cut to `outp.len`: the first address's family, then
+  ## the other, alternating, each in its given order. A long run of one
+  ## family cannot crowd out the other. Allocates nothing.
+  result = 0
+  if src.len == 0: return
+  let first = src[0].ss.ss_family
+  var a = 0
+  var b = 0
+  while result < outp.len:
+    while a < src.len and src[a].ss.ss_family != first: a = a + 1
+    while b < src.len and src[b].ss.ss_family == first: b = b + 1
+    if a >= src.len and b >= src.len: break
+    if a < src.len:
+      outp[result] = src[a]
+      result = result + 1
+      a = a + 1
+    if b < src.len and result < outp.len:
+      outp[result] = src[b]
+      result = result + 1
+      b = b + 1
+
 proc parseNumeric*(host: string; port: uint16; family: cint; sa: var SockAddrBuf): bool =
   ## inet_pton fast path: numeric hosts never reach the resolver.
   if host.len == 0 or host.len > 45: return false

@@ -52,26 +52,46 @@ proc resolveC(host: cstring; port: uint16; sockType, family: cint;
   if code != 0: return resolverFailure(code)
   let found = res
   if found == nil: return DnsNoAddresses
+  # Keep up to MaxAddrs of the first family and of the other, in resolver
+  # order, then alternate them: a name with many AAAA records ahead of its
+  # A records still gets its IPv4 addresses tried.
+  var kept {.noinit.}: array[2 * MaxAddrs, SockAddrBuf]
+  var count = 0
+  var firstFamily = 0'u16
+  var firsts = 0
+  var others = 0
   var next: AddrInfoList = found
-  while result < MaxAddrs:
+  while firsts < MaxAddrs or others < MaxAddrs:
     let ai = next
     if ai == nil: break
     next = ai.ai_next
     let n = int(ai.ai_addrlen)
     let sa = ai.ai_addr
     if sa != nil and n > 0 and n <= sizeof(SockaddrStorage):
-      zeroMem(addr outp[result].ss, sizeof(SockaddrStorage))
-      copyMem(addr outp[result].ss, sa, n)
-      outp[result].len = cuint(n)
-      setPort(outp[result], port)
-      result = result + 1
+      zeroMem(addr kept[count].ss, sizeof(SockaddrStorage))
+      copyMem(addr kept[count].ss, sa, n)
+      let fam = kept[count].ss.ss_family
+      if count == 0: firstFamily = fam
+      var keep = false
+      if fam == firstFamily:
+        keep = firsts < MaxAddrs
+        if keep: firsts = firsts + 1
+      else:
+        keep = others < MaxAddrs
+        if keep: others = others + 1
+      if keep:
+        kept[count].len = cuint(n)
+        setPort(kept[count], port)
+        count = count + 1
   freeaddrinfo(found)
+  result = interleaveFamilies(kept.toOpenArray(0, count - 1), outp)
   if result == 0: result = DnsNoAddresses
 
 proc resolve*(host: string; port: uint16; sockType, family: cint;
               outp: var array[MaxAddrs, SockAddrBuf]): int =
-  ## Up to MaxAddrs addresses for `host`, blocking the calling thread for
-  ## names. I/O paths use `resolveAsync` or a `ResolveInbox` instead.
+  ## Up to MaxAddrs addresses for `host`, families alternating (see
+  ## `interleaveFamilies`), blocking the calling thread for names. I/O paths
+  ## use `resolveAsync` or a `ResolveInbox` instead.
   if not validHost(host): return InvalidInput
   if parseNumeric(host, port, family, outp[0]): return 1
   var node = host
@@ -201,7 +221,8 @@ proc forgetHost*(host: string; sockType, family: cint) =
 proc resolveAsync*(host: string; port: uint16; sockType, family: cint;
                    outp: ptr UncheckedArray[SockAddrBuf]; deadline = never;
                    tok: nil CancelToken = nil): int {.passive.} =
-  ## Up to MaxAddrs addresses for `host`; negative failure/cancellation/timeout.
+  ## Up to MaxAddrs addresses for `host`, families alternating;
+  ## negative failure/cancellation/timeout.
   ## Failure leaves the caller's output unchanged. Numeric hosts resolve inline and
   ## cached names from the cache; others run on the blocking pool while
   ## this passive proc stays parked.
