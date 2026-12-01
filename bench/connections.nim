@@ -99,6 +99,10 @@ proc main() {.passive.} =
       let clientSetup = false
       let serverSetup = false
     var listener = listen(0, "127.0.0.1")
+    when defined(benchParent):
+      # Every accepted connection hangs off one token, as under `serve`.
+      let ending = newCancelToken()
+      endConnectionsWith(listener, ending)
     var peers: seq[Peer] = @[]
     var clients: seq[Client] = @[]
     for i in 0..<Connections:
