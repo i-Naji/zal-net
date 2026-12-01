@@ -206,8 +206,8 @@ proc waitAccept*(listenFd: cint): int {.passive.} =
 proc waitRead*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
                activity: nil ptr int64 = nil): int {.passive.} =
   ## One read of up to `len` bytes, parking until data, EOF or the deadline.
-  ## Optional shared activity keeps one-way traffic alive. >0 bytes, 0 EOF,
-  ## <0 failure or timeout.
+  ## Optional shared activity keeps one-way traffic alive; `timeoutMs` is
+  ## the idle limit (0: none). >0 bytes, 0 EOF, <0 failure or timeout.
   result = -1
   if len < 0: return InvalidInput
   if len == 0: return 0
@@ -224,6 +224,7 @@ proc waitRead*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
 proc waitWrite*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
                 activity: nil ptr int64 = nil): int {.passive.} =
   ## One write of up to `len` bytes, parking while the send buffer is full.
+  ## `timeoutMs` is the idle limit, as for `waitRead` (0: none).
   result = -1
   if len < 0: return InvalidInput
   if len == 0: return 0
@@ -280,9 +281,10 @@ template parkConnect*(fd: cint; deadline: Deadline; ok: var bool) =
 
 proc waitConnect*(fd: cint; timeoutMs = 10_000): int {.passive.} =
   ## Caller already started a non-blocking connect: 0 once it connected,
-  ## -1 when it was refused or did not finish in time.
+  ## -1 when it was refused or did not finish in time (`timeoutMs` 0: no
+  ## limit).
   var ok = false
-  parkConnect(fd, afterMs(timeoutMs), ok)
+  parkConnect(fd, limit(timeoutMs, never), ok)
   result = if ok: 0 else: -1
 
 proc shutdownConn*(fd: cint) =
@@ -298,6 +300,7 @@ proc readAvail*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
 
 proc writeAll*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000;
                activity: nil ptr int64 = nil): bool {.passive.} =
+  ## All `len` bytes; `timeoutMs` is the idle limit, as for `waitRead`.
   result = true
   var off = 0
   var res = 0
@@ -337,4 +340,5 @@ proc readExactUntil*(fd: cint; buf: pointer; len: int; deadline: Deadline): bool
       return false
 
 proc readExact*(fd: cint; buf: pointer; len: int; timeoutMs = 60_000): bool {.passive.} =
-  result = readExactUntil(fd, buf, len, afterMs(timeoutMs))
+  ## `readExactUntil` with `timeoutMs` for all of it (0: no limit).
+  result = readExactUntil(fd, buf, len, limit(timeoutMs, never))

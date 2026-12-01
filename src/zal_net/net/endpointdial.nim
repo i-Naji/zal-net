@@ -18,11 +18,12 @@ template dialEndpointInline*(d: Endpoint; noDelay: bool; timeoutMs: int; outFd: 
                              deadline: Deadline = never; tok: nil CancelToken = nil) =
   ## Connect to `d` inline in the caller's passive frame: `outFd` is the
   ## connected socket or -1. Resolution and every connection attempt share
-  ## one timeout/deadline budget. Cancellation does not transfer a socket.
+  ## one timeout/deadline budget (`timeoutMs` 0: no limit). Cancellation
+  ## does not transfer a socket.
   block:
     let endpointToken = tok
     retain(endpointToken)
-    let endpointDeadline = earlier(deadline, afterMs(timeoutMs))
+    let endpointDeadline = limit(timeoutMs, deadline)
     var dAddrs {.noinit.}: array[MaxAddrs, SockAddrBuf]
     var dn = endpointAddrs(d, dAddrs)
     let dNamed = dn == 0 and d.kind == epName

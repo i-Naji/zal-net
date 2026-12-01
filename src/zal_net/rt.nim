@@ -115,6 +115,9 @@ proc touchIo*(activity: nil ptr int64) =
     if atomicCompareExchange(activity[], previous, now, moRelaxed, moRelaxed): break
 
 proc ioDeadline*(activity: nil ptr int64; timeoutMs: int): Deadline =
+  ## The idle deadline: `timeoutMs` after the last activity, or from now
+  ## without a stamp. A nonpositive `timeoutMs` is no limit.
+  if timeoutMs <= 0: return never
   if activity == nil: return afterMs(timeoutMs)
   result = Deadline(atomicLoad(activity[], moRelaxed) + int64(timeoutMs) * 1_000_000)
 
@@ -133,6 +136,7 @@ template parkReady*(fd: cint; events: IoEvents; activity: nil ptr int64;
                     timeoutMs: int; res: var int) =
   ## Like `parkPoll`, but the idle deadline follows the shared activity
   ## stamp, so traffic in the other direction keeps a quiet direction alive.
+  ## A nonpositive `timeoutMs` waits without a limit.
   block:
     var deadline = ioDeadline(activity, timeoutMs)
     while true:

@@ -188,6 +188,7 @@ proc giveAlt(a: DirectionPtr) =
 
 proc newRelay*(timeoutMs: int; maxConns = 0; payloadIdleMs = 30_000): nil Relay =
   ## A metadata block, or nil. Payloads are absent until first use.
+  ## timeoutMs is the connection's idle limit (0: none).
   ## Reclaimed payloads remain in a separate bounded pool. Every byte is
   ## written before it is read. `proto`, `ext` and the framer states are
   ## zero; no hooks. maxConns limits live blocks atomically (0: unlimited).

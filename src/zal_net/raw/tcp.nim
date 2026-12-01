@@ -168,13 +168,14 @@ proc connectInto*(stream: TcpStreamPtr; a: SocketAddress; timeoutMs = 10_000;
                   tok: nil CancelToken = nil; deadline = never): int {.passive.} =
   ## Open a closed, address-stable owner. Zero success, negative failure.
   ## Failure preserves the owner's fields; a live owner returns ResourceBusy.
+  ## `timeoutMs` bounds the connect within `deadline` (0: no limit).
   if isOpen(stream[]): return ResourceBusy
   retain(tok)
   defer: release(tok)
   if cancelled(tok): return ECancelled
   if stopping(): return ResourceClosed
   if not isValid(a) or a.raw.len > cuint(sizeof(SockaddrStorage)): return InvalidInput
-  let endAt = earlier(deadline, afterMs(timeoutMs))
+  let endAt = limit(timeoutMs, deadline)
   if expired(endAt): return IoTimedOut
   var pending = false
   var error = 0
@@ -277,10 +278,11 @@ proc connectInto*(stream: TcpStreamPtr; host: string; port: uint16;
   ## attempt starts every 250 ms (or as soon as one fails), the first to
   ## connect wins and the rest are cancelled. Zero on success; when all fail,
   ## return the first failed attempt's code. The owner is unchanged on failure.
+  ## `timeoutMs` bounds resolving and connecting together (0: no limit).
   if isOpen(stream[]): return ResourceBusy
   retain(tok)
   defer: release(tok)
-  let endAt = earlier(deadline, afterMs(timeoutMs))
+  let endAt = limit(timeoutMs, deadline)
   if cancelled(tok): return ECancelled
   if stopping(): return ResourceClosed
   var resolved = default(array[MaxAddrs, SockAddrBuf])

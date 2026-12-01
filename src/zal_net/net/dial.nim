@@ -14,11 +14,12 @@ template dialInline*(addrs: var array[MaxAddrs, SockAddrBuf]; n: int; noDelay: b
                      tok: nil CancelToken = nil) =
   ## Connect to the first reachable address, parking in the enclosing
   ## passive proc: no extra frame and no pool round trip per dial.
+  ## `timeoutMs` bounds all attempts together (0: no limit).
   block:
     outFd = -1
     let dialToken = tok
     retain(dialToken)
-    let dialDeadline = earlier(deadline, afterMs(timeoutMs))
+    let dialDeadline = limit(timeoutMs, deadline)
     var dialPending = false
     var dialOk = false
     var di = 0
@@ -35,10 +36,12 @@ template dialInline*(addrs: var array[MaxAddrs, SockAddrBuf]; n: int; noDelay: b
 
 proc dialHost*(host: string; port: uint16; noDelay = true; timeoutMs = 10_000;
                deadline = never; tok: nil CancelToken = nil): cint {.passive.} =
+  ## Resolve `host` and connect: the socket or -1. `timeoutMs` bounds
+  ## resolving and connecting together (0: no limit).
   retain(tok)
   defer: release(tok)
   if cancelled(tok): return -1
-  let endAt = earlier(deadline, afterMs(timeoutMs))
+  let endAt = limit(timeoutMs, deadline)
   var addrs {.noinit.}: array[MaxAddrs, SockAddrBuf]
   let n = resolveAsync(host, port, SOCK_STREAM, 0.cint,
                        resolveBuffer(addrs), endAt, tok)

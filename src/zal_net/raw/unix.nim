@@ -87,6 +87,7 @@ proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
                       streamTimeoutMs = DefaultTimeoutMs;
                       tok: nil CancelToken = nil; deadline = never): int {.passive.} =
   ## Open a closed stable owner; failure preserves it and its timeout setting.
+  ## `timeoutMs` bounds the connect within `deadline` (0: no limit).
   if isOpen(stream[]): return ResourceBusy
   retain(tok)
   defer: release(tok)
@@ -94,7 +95,7 @@ proc connectUnixInto*(stream: UnixStreamPtr; path: string; timeoutMs = 10_000;
   if stopping(): return ResourceClosed
   let a = unixAddress(path)
   if not isValid(a): return InvalidInput
-  let endAt = earlier(deadline, afterMs(timeoutMs))
+  let endAt = limit(timeoutMs, deadline)
   if expired(endAt): return IoTimedOut
   let fd = sockSocket(AfUnix, SOCK_STREAM, 0)
   if fd < 0: return -int(osLastError())

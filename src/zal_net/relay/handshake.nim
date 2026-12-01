@@ -35,7 +35,8 @@ template fillTo*(r: Relay; d: DirectionPtr; want: int; deadline: Deadline; res: 
 template sendAll*(r: Relay; fd: cint; p0: pointer; n0: int; res: var int; ok: var bool;
                   tok: nil CancelToken = nil) =
   ## All `n0` bytes at `p0`, waiting up to the relay's idle limit for each
-  ## bit of room. Cancelling `tok` ends a wait with `res` = ECancelled.
+  ## bit of room (no limit when it is 0). Cancelling `tok` ends a wait with
+  ## `res` = ECancelled.
   block:
     let saToken = tok
     let saBase = cast[int](p0)
@@ -49,7 +50,7 @@ template sendAll*(r: Relay; fd: cint; p0: pointer; n0: int; res: var int; ok: va
         sentOff = sentOff + n
       elif n == IoAgain:
         if saToken == nil: parkReady(fd, {evWrite}, addr r.lastIo, r.timeoutMs, res)
-        else: parkCancellable(fd, {evWrite}, afterMs(r.timeoutMs), saToken, res)
+        else: parkCancellable(fd, {evWrite}, limit(r.timeoutMs, never), saToken, res)
         if res <= 0:
           ok = false
           break

@@ -48,7 +48,7 @@ type
     ## Connect from this machine. Names are resolved here, and each address
     ## is tried in turn within one budget.
     noDelay*: bool
-    timeoutMs*: int     ## for resolving and connecting together
+    timeoutMs*: int     ## for resolving and connecting together (0: no limit)
     device*: string     ## leave through this interface ("": the routing table decides)
     mark*: uint32       ## Linux routing mark (0: none; needs CAP_NET_ADMIN)
 
@@ -64,7 +64,7 @@ proc directStream(context: pointer; destination: Endpoint; deadline: Deadline;
   result = Dialed(fd: -1, code: InvalidInput)
   retain(tok)
   defer: release(tok)
-  let until = earlier(deadline, afterMs(d.timeoutMs))
+  let until = limit(d.timeoutMs, deadline)
   var addrs {.noinit.}: array[MaxAddrs, SockAddrBuf]
   var n = endpointAddrs(destination, addrs)
   let named = n == 0 and destination.kind == epName
