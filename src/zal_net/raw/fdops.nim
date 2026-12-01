@@ -22,7 +22,7 @@ const
 
 template fdRecvInline*(fd: cint; timeoutMs: int; p: pointer; n: int;
                        deadline: Deadline; outcome: var int; tok: nil CancelToken = nil; ownerCancel: nil CancelToken = nil; peerCancel: nil CancelToken = nil;
-                       chunk = IoChunk) =
+                       chunk = IoChunk; stream = false) =
   ## Suspend in the caller's passive frame; built-in pumps use this to avoid
   ## allocating a child frame for each ready read. Owners/buffers stay borrowed.
   ## One call moves at most `chunk` bytes, so other tasks get their turn.
@@ -32,7 +32,7 @@ template fdRecvInline*(fd: cint; timeoutMs: int; p: pointer; n: int;
     let peerToken: nil CancelToken = peerCancel
     retain(ownerToken)
     retain(peerToken)
-    let cancellationSources = ioCancellation(operationToken, ownerToken, peerToken, interrupts = true)
+    let cancellationSources = ioCancellation(operationToken, ownerToken, peerToken, interrupts = true, ofStream = stream)
     if operationToken != nil: retain(operationToken)
     let count = n
     outcome = InvalidInput
@@ -64,14 +64,14 @@ proc fdRecv*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline: Deadline; s
 
 template fdSendInline*(fd: cint; timeoutMs: int; p: pointer; n: int;
                        deadline: Deadline; outcome: var int; tok: nil CancelToken = nil; ownerCancel: nil CancelToken = nil; peerCancel: nil CancelToken = nil;
-                       chunk = IoChunk) =
+                       chunk = IoChunk; stream = false) =
   block:
     let operationToken: nil CancelToken = tok
     let ownerToken: nil CancelToken = ownerCancel
     let peerToken: nil CancelToken = peerCancel
     retain(ownerToken)
     retain(peerToken)
-    let cancellationSources = ioCancellation(operationToken, ownerToken, peerToken, interrupts = true)
+    let cancellationSources = ioCancellation(operationToken, ownerToken, peerToken, interrupts = true, ofStream = stream)
     if operationToken != nil: retain(operationToken)
     let count = n
     outcome = InvalidInput

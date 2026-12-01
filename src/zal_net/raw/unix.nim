@@ -246,10 +246,11 @@ proc closeNow*(l: var UnixListener) =
 
 proc recvInto*(s: UnixStreamPtr; buf: var openArray[byte]; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Up to `buf.len` bytes: how many, 0 at EOF, <0 on an error or timeout.
-  result = fdRecv(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, stop)
+  # In this frame, and parked once: `interrupt` and a runtime stop wake it.
+  fdRecvInline(s.fd, s.timeoutMs, dataPtr(buf), buf.len, deadline, result, stop, stream = true)
 proc sendFrom*(s: UnixStreamPtr; data: openArray[byte]; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   ## Some of `data`, at least one byte: how many, <0 on an error or timeout.
-  result = fdSend(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, stop)
+  fdSendInline(s.fd, s.timeoutMs, dataPtr(data), data.len, deadline, result, stop, stream = true)
 proc recvVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; stop: nil CancelToken = nil): int {.passive.} =
   result = fdRecvv(s.fd, s.timeoutMs, iov, count, deadline, stop)
 proc sendVectored*(s: UnixStreamPtr; iov: ptr IoVec; count: int; deadline = never; stop: nil CancelToken = nil): int {.passive.} =

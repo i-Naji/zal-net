@@ -16,11 +16,14 @@ type IoCancellation* = object
   ## no child token or other storage is allocated for an operation.
   operation*, ownerStop*, peerStop*: nil CancelToken
   interrupts*: bool  ## closing the owner interrupts the socket (streams, not UDP)
+  ofStream*: bool    ## a stream socket of a raw owner: shutdown wakes its waits, so a wait
+                     ## with no token parks once, on its real deadline
 
 proc ioCancellation*(operation: nil CancelToken;
                      ownerStop: nil CancelToken = nil; peerStop: nil CancelToken = nil;
-                     interrupts = false): IoCancellation {.inline.} =
-  IoCancellation(operation: operation, ownerStop: ownerStop, peerStop: peerStop, interrupts: interrupts)
+                     interrupts = false; ofStream = false): IoCancellation {.inline.} =
+  IoCancellation(operation: operation, ownerStop: ownerStop, peerStop: peerStop, interrupts: interrupts,
+                 ofStream: ofStream)
 
 proc retain*(tokens: IoCancellation) {.inline.} =
   retain(tokens.operation)
@@ -46,7 +49,7 @@ template parkCancellable*(fd: cint; events: IoEvents; deadline: Deadline;
     # WSAPoll does not reliably report a local shutdown. Keep bounded token
     # checks on Windows even when the owner shuts down its streams.
     let owned = not defined(windows) and tokens.interrupts and tokens.operation == nil and tokens.peerStop == nil and
-      tokens.ownerStop != nil and enterParked(fd)
+      (tokens.ownerStop != nil or tokens.ofStream) and enterParked(fd)
     while true:
       if cancelled(tokens) or (owned and stopping()):
         outcome = ECancelled

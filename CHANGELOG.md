@@ -75,3 +75,4 @@
 - `-d:zalCancelRaceProbe` compiles again, and `tests/runtime/tcancelrelease` builds with it.
 - `producer(slot)` returns an `OwnedProducer`, which releases its reference when it goes out of scope; `takeProducer` moves the plain `SlotProducer` out of it for an `offload` worker, which releases that one by hand.
 - `liveOneshots` counts the one-shot results that are still allocated.
+- A raw TCP or Unix stream waiting with no token parks once on its real deadline, as a `Conn` does, instead of re-arming every 10 to 200 ms; `interrupt` and a runtime stop wake it. `recvInto` and `sendFrom` on those streams also run in one frame.
