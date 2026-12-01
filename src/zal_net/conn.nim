@@ -33,8 +33,11 @@
 # slower than this one (880 ms against 330 ms for 20000 round trips). Raising
 # the two-step limit fixes the echo and breaks fairness at 1000 connections,
 # where runs then collapse to half their rate. So the wait happens in the
-# caller's frame, and each template is one loop with no procedure under it
-# that can park.
+# caller's frame: `fill`, `read`, `write`, `flush` and `readLine` are each one
+# loop with no procedure under it that can park. `accept` is the exception.
+# It calls the passive `acceptInto` (`acceptUnixInto` for a Unix listener), so
+# each accepted connection costs one frame, which is small next to setting
+# up the connection.
 
 import std/assertions
 import zal_net/rt
@@ -393,7 +396,7 @@ proc connect*(address: SocketAddress; deadline: Deadline = never;
   checkIo(connectInto(addr s, address, SetupLimitMs, noDelay, 0, deadline, stop))
   result = initConn(rawtcp.takeNativeHandle(addr s), never, stop)
 
-proc listen*(port: uint16; host = ""; backlog = 1024; stop: nil CancelToken = nil;
+proc listen*(port: uint16; host = ""; backlog = DefaultBacklog; stop: nil CancelToken = nil;
              noDelay = true; reusePort = false): Listener {.raises.} =
   ## Listen on `host`, or on every address when it is empty. Port 0 asks the
   ## kernel for one; `port` says which. Cancelling `stop` ends `accept` and
@@ -413,7 +416,7 @@ proc connectUnix*(path: string; deadline: Deadline = never;
   checkIo(connectUnixInto(addr s, path, SetupLimitMs, 0, deadline, stop))
   result = initConn(rawunix.takeNativeHandle(addr s), never, stop)
 
-proc listenUnix*(path: string; backlog = 1024; stop: nil CancelToken = nil): Listener {.raises.} =
+proc listenUnix*(path: string; backlog = DefaultBacklog; stop: nil CancelToken = nil): Listener {.raises.} =
   ## Listen on a Unix-domain stream socket. A stale socket file at `path` is
   ## replaced, a live one is refused, and `close` removes the file.
   result = Listener(raw: default(rawtcp.TcpListener), local: default(rawunix.UnixListener),

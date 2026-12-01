@@ -142,10 +142,10 @@ template udpSendInline*(fd: cint; timeoutMs: int; p: pointer; n: int;
 
 proc udpSend*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline = never;
            tokens: IoCancellation): int {.passive.} =
+  ## On a connected socket.
   if n < 0: return InvalidInput
   retain(tokens)
   defer: release(tokens)
-  ## On a connected socket.
   let d = limit(timeoutMs, deadline)
   var res = 0
   ioCheckpoint(min(n, 65536))
@@ -163,10 +163,10 @@ proc udpSend*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline = never;
 
 proc udpRecv*(fd: cint; timeoutMs: int; p: pointer; n: int; deadline = never;
            tokens: IoCancellation): int {.passive.} =
+  ## On a connected socket.
   if n < 0: return InvalidInput
   retain(tokens)
   defer: release(tokens)
-  ## On a connected socket.
   var discarded = 0'u8
   let target = if n == 0: cast[pointer](addr discarded) else: p
   let capacity = max(1, n)
@@ -252,10 +252,10 @@ proc udpSendBatch*(fd: cint; timeoutMs: int; b: ptr MmsgBatch; n: int; deadline 
 
 
 proc udpRecvInfo*(fd: cint; timeoutMs: int; p: pointer; n: int; info: ptr DatagramInfo; deadline: Deadline; tokens: IoCancellation): int {.passive.} =
+  ## One datagram and what the kernel knows about it: its length, or <0.
   if n < 0: return InvalidInput
   retain(tokens)
   defer: release(tokens)
-  ## One datagram and what the kernel knows about it: its length, or <0.
   var discarded = 0'u8
   let target = if n == 0: cast[pointer](addr discarded) else: p
   let capacity = max(1, n)
@@ -291,11 +291,11 @@ proc udpRecvInfo*(fd: cint; timeoutMs: int; p: pointer; n: int; info: ptr Datagr
 
 proc udpSendWithSource*(fd, family: cint; timeoutMs: int; p: pointer; n: int; to: SocketAddress; source: IpAddress;
                ifIndex: uint32; deadline: Deadline; tokens: IoCancellation): int {.passive.} =
+  ## One datagram sent from `source` (for instance the destination a
+  ## request came to, on a host with several addresses) and interface.
   if n < 0: return InvalidInput
   retain(tokens)
   defer: release(tokens)
-  ## One datagram sent from `source` (for instance the destination a
-  ## request came to, on a host with several addresses) and interface.
   let sa = forFamily(to, family)
   var src = source
   var fam = if source.family == ipv4: AF_INET else: AF_INET6

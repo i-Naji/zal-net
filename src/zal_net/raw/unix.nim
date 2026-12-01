@@ -17,7 +17,7 @@ import zal_net/raw/socket
 import zal_net/net/address
 import zal_net/raw/fdops
 
-export Shutdown, DefaultTimeoutMs
+export Shutdown, DefaultTimeoutMs, DefaultBacklog
 
 
 type
@@ -138,7 +138,7 @@ template connectUnix*(path: string; timeoutMs = 10_000;
     discard connectUnixInto(addr owner, name, timeoutMs, streamTimeoutMs, deadline, stop)
     owner
 
-proc listenUnixInto*(owner: UnixListenerPtr; path: string; backlog = 1024): int =
+proc listenUnixInto*(owner: UnixListenerPtr; path: string; backlog = DefaultBacklog): int =
   ## Open a closed stable owner. Failure preserves its fields and native errors.
   ## The existing path policy replaces stale files and removes owned paths on close.
   if owner[].isOpen: return ResourceBusy
@@ -181,7 +181,7 @@ proc listenUnixInto*(owner: UnixListenerPtr; path: string; backlog = 1024): int 
   owner.error = ""
   result = 0
 
-proc listenUnix*(path: string; backlog = 1024): UnixListener =
+proc listenUnix*(path: string; backlog = DefaultBacklog): UnixListener =
   ## Value convenience; use listenUnixInto for the exact numeric error.
   result = default(UnixListener)
   let code = listenUnixInto(addr result, path, backlog)

@@ -1,8 +1,3 @@
-  ## Both directions between `a` and `b` at once (the second in its own
-  ## task) until both end. An end of stream is forwarded as a half-close; an
-  ## error ends both. Idle means neither direction moved for `idleMs` (0: no
-  ## limit). The caller still owns and closes both streams. Cancel with a
-  ## token or `interrupt` on either stream; both pumps are drained first.
 import zal_net/errors
 export errors
 import zal_net/rt/[time, cancel]

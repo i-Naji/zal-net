@@ -16,6 +16,9 @@ from zal_net/private/os import ignoreSigpipe, EIntr
 export ignoreSigpipe   # initRuntime calls it; kept for programs that write earlier
 
 const
+  DefaultBacklog* = 4096
+    ## How many connections the kernel may queue for a listener before
+    ## `accept` takes them. The kernel caps it (somaxconn on Linux).
   SockBuf = (when defined(windows): 0 else: 1 shl 20)
     ## One read should be able to hold several 64 KB records. The kernel
     ## doubles the requested size on Darwin. Windows sizes its buffers
@@ -293,7 +296,7 @@ proc tryListen(port: uint16; sockType: cint; backlog: int; bindAddr: string;
   result.fd = fd
   result.code = 0
 
-proc tryListenTcp*(port: uint16; backlog = 4096; bindAddr = ""; noDelay = true; reusePort = false): ListenResult =
+proc tryListenTcp*(port: uint16; backlog = DefaultBacklog; bindAddr = ""; noDelay = true; reusePort = false): ListenResult =
   tryListen(port, SOCK_STREAM, backlog, bindAddr, noDelay, reusePort)
 
 proc tryListenUdp*(port: uint16; bindAddr = ""; reusePort = false): ListenResult =

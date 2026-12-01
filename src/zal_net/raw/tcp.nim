@@ -46,7 +46,7 @@ import zal_net/raw/socket
 import zal_net/net/address
 import zal_net/raw/fdops
 
-export Shutdown, DefaultTimeoutMs
+export Shutdown, DefaultTimeoutMs, DefaultBacklog
 
 const
   AttemptDelayMs* = 250          ## Happy Eyeballs: the next address after this long
@@ -330,7 +330,7 @@ template connect*(host: string; port: uint16; timeoutMs = 10_000; noDelay = true
 # ------------------------------------------------------------ listen/accept
 
 proc listenInto*(owner: TcpListenerPtr; port: uint16; host = "";
-                 backlog = 1024; noDelay = true; reusePort = false): int =
+                 backlog = DefaultBacklog; noDelay = true; reusePort = false): int =
   ## Install one listener in a closed, address-stable owner. Failure preserves
   ## every owner field and returns the native or library error.
   if owner[].isOpen: return ResourceBusy
@@ -350,7 +350,7 @@ proc listenInto*(owner: TcpListenerPtr; port: uint16; host = "";
   result = 0
 
 
-proc listen*(a: SocketAddress; backlog = 1024; noDelay = true; reusePort = false): TcpListener =
+proc listen*(a: SocketAddress; backlog = DefaultBacklog; noDelay = true; reusePort = false): TcpListener =
   ## Listen on `a`; an unspecified address binds every address. Port zero asks
   ## the kernel for a port. The returned raw owner must be kept stable.
   result = default(TcpListener)
@@ -359,7 +359,7 @@ proc listen*(a: SocketAddress; backlog = 1024; noDelay = true; reusePort = false
   let code = listenInto(addr result, port(a), host, backlog, noDelay, reusePort)
   if code != 0: result.error = errors.describe(code)
 
-proc listenTcp*(port: uint16; host = ""; backlog = 1024; noDelay = true; reusePort = false): TcpListener =
+proc listenTcp*(port: uint16; host = ""; backlog = DefaultBacklog; noDelay = true; reusePort = false): TcpListener =
   ## Listen on `host` (all addresses when empty). For exact failure results use
   ## listenInto; this convenience constructor records a diagnostic string.
   result = default(TcpListener)
