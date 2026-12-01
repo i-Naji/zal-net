@@ -72,13 +72,15 @@ proc main() {.passive.} =
   var source = default(SocketAddress)
   clearEvent(addr done)
   turns = 0
-  assert trySpawnTask(observer())
+  # New tasks are dealt round the workers: one for each puts one behind this
+  # loop, on its own worker.
+  for i in 0 ..< runtimeWorkers(): assert trySpawnTask(observer())
   for i in 0 ..< 128:
     assert sendTo(udpSender, datagramBuffer(bytes),
       datagramAddress(destination), afterMs(2000)) == 1
     assert recvFrom(udpReceiver, bytes, source, afterMs(2000)) == 1
   assert isSet(addr done), "ready UDP yields before another wait can schedule the observer"
-  assert turns == 1 and bufferCalls == 128 and addressCalls == 128,
+  assert turns >= 1 and bufferCalls == 128 and addressCalls == 128,
     "scalar UDP arguments are captured once across the I/O budget yield"
   close(udpSender)
   close(udpReceiver)

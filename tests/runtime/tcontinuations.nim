@@ -26,7 +26,8 @@ proc step(owner: Owner) {.passive.} =
 
 proc chain(owner: Owner) {.passive.} =
   yieldNow()
-  assert trySpawnTask(observer())
+  # One for each worker, so one is queued behind this chain on its own worker.
+  for i in 0 ..< runtimeWorkers(): assert trySpawnTask(observer())
   for i in 0..<10000:
     step(owner)
   assert atomicLoad(observed, moAcquire) == 1
