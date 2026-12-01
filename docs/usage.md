@@ -60,6 +60,28 @@ its bytes or raises; it does not say how many went out before the raise.
 next `fill`, `read` or `consume`. `scratch` lends staging bytes for a frame
 that `flush` then writes in one call.
 
+A `Slot` from `zal_net/net/concurrency` holds one result. `producer(slot)`
+returns an `OwnedProducer`, which cannot be copied and releases its reference
+when it goes out of scope or at `release`. An `offload` argument must be plain
+data, so a worker gets the `SlotProducer` that `takeProducer` moves out of the
+owner. That one is released by hand, once, by whoever holds it last. An
+`offload` that never starts its worker (the pool is closed or full, or the
+token or deadline had already ended) does not release it either:
+
+```nim
+type Publish = object
+  producer: SlotProducer[int]
+  value: int
+
+proc publish(argument: Publish): bool {.nimcall.} =
+  var held = argument.producer
+  result = fulfil(held, argument.value)
+  release(held)
+
+var owner = producer(slot)
+discard offload(publish, Publish(producer: takeProducer(owner), value: 7))
+```
+
 ## Deadlines and cancellation
 
 `renew` sets a standing deadline on a `Conn` or a `UdpSocket`. Each operation

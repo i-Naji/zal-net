@@ -73,3 +73,5 @@
 - Removed exports nothing used: `shutdownConn`, `readAvail`, `writeCopy`, `waitConnect`, `waitWrite`, `yieldTask` and `parkConnect` from `raw/io`, `interruptSocket` and `setBlocking` from `raw/socket`, `mutableWindow` from `buffers`, and `takeUnix` and `takeUnixListener` from `raw/unix`.
 - Every listener defaults to a backlog of `DefaultBacklog` (4096); `Conn` and the raw TCP and Unix listeners used to ask for 1024.
 - `-d:zalCancelRaceProbe` compiles again, and `tests/runtime/tcancelrelease` builds with it.
+- `producer(slot)` returns an `OwnedProducer`, which releases its reference when it goes out of scope; `takeProducer` moves the plain `SlotProducer` out of it for an `offload` worker, which releases that one by hand.
+- `liveOneshots` counts the one-shot results that are still allocated.

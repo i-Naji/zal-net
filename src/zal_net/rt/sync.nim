@@ -122,11 +122,15 @@ type
     ## One result, written by a producer on any thread and awaited by one
     ## consumer. The payload follows the header in the same allocation.
 
+var liveShots: int
+proc liveOneshots*(): int = atomicLoad(liveShots, moRelaxed)
+
 proc newOneshot*(payloadSize: int): Oneshot =
   ## Two references: the producer's and the consumer's.
   if payloadSize < 0 or payloadSize > high(int) - sizeof(OneshotObj):
     quit "zal-net: invalid oneshot payload size"
   result = cast[Oneshot](requireShared(sizeof(OneshotObj) + payloadSize))
+  discard atomicFetchAdd(liveShots, 1, moRelaxed)
   result.refs = 2
   result.size = payloadSize
 
@@ -134,7 +138,9 @@ proc payload*(o: Oneshot): pointer {.inline.} =
   cast[pointer](cast[int](o) + sizeof(OneshotObj))
 
 proc release*(o: Oneshot) =
-  if o != nil and atomicFetchSub(o.refs, 1, moAcquireRelease) == 1: freeShared(o)
+  if o != nil and atomicFetchSub(o.refs, 1, moAcquireRelease) == 1:
+    discard atomicFetchSub(liveShots, 1, moRelaxed)
+    freeShared(o)
 
 proc retain*(o: Oneshot) =
   discard atomicFetchAdd(o.refs, 1, moRelaxed)

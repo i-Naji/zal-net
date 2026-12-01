@@ -16,18 +16,19 @@ proc sleepy(tok: CancelToken; argument: int): int {.nimcall, passive.} =
 proc double(argument: int): int {.nimcall.} = argument * 2
 
 type PublishArgument = object
-  producer: SlotProducer[int]       ## borrowed through this awaited call only
+  producer: SlotProducer[int]       ## handed over; the worker releases it
   value: int
 proc publishValue(argument: PublishArgument): bool {.nimcall.} =
-  fulfil(argument.producer, argument.value)
+  var held = argument.producer
+  result = fulfil(held, argument.value)
+  release(held)
 
 var publications, completed: int
 var publishersDone: Event
 proc publisher(slot: sink Slot[int]; value: int) {.passive.} =
   var sender = producer(slot)
-  let outcome = offload(publishValue, PublishArgument(producer: sender, value: value))
+  let outcome = offload(publishValue, PublishArgument(producer: takeProducer(sender), value: value))
   assert outcome.code == 0
-  release(sender)
   if outcome.value: discard atomicFetchAdd(publications, 1, moRelaxed)
   if atomicFetchAdd(completed, 1, moAcquireRelease) == 15: setEvent(addr publishersDone)
 
