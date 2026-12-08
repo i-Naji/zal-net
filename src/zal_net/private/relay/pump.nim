@@ -323,11 +323,11 @@ proc pump*(r: Relay; d: DirectionPtr) {.passive.} =
   var code = 0    # result from the failed operation
   var drained = false   # the source's last read came up short: park first
   var short = false
-  var spliceNext = false   # a read filled a whole slot: bulk, splice from here
-  var spliceOff = false
-  var pr: cint = -1        # the splice pipe, and what it holds
-  var pw: cint = -1
-  var held = 0
+  var spliceNext {.used.} = false   # a read filled a whole slot: bulk, splice from here
+  var spliceOff {.used.} = false
+  var pr {.used.}: cint = -1        # the splice pipe, and what it holds
+  var pw {.used.}: cint = -1
+  var held {.used.} = 0
   let moved = if d == addr r.a: addr r.upBytes else: addr r.downBytes
   block run:
     while true:
