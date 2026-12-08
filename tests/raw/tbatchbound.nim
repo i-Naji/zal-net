@@ -19,7 +19,6 @@ proc main() {.passive.} =
   var sender = bindUdp(0, "127.0.0.1")
   assert receiver.isOpen and sender.isOpen
   let destination = localAddress(receiver)
-  let source = localAddress(sender)
   assert recvmmsgBatch(nativeHandle(receiver), batch, MSG_DONTWAIT, -1) == InvalidInput
   assert recvmmsgBatch(nativeHandle(receiver), batch, MSG_DONTWAIT, 5) == InvalidInput
   for cycle in 0..<128:

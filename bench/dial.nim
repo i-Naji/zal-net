@@ -54,7 +54,6 @@ proc main() {.passive.} =
         tls.keepSessions(clientSetup)
         assert tls.issueTickets(serverSetup), "server: cannot issue session tickets"
     else:
-      let clientSetup = false
       let serverSetup = false
     var listener = listen(0, "127.0.0.1")
     let server = Server()
